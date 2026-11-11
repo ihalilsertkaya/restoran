@@ -22,6 +22,7 @@ public class PrintingTests(ApiFactory factory) : IClassFixture<ApiFactory>, IDis
         var first = await _printer.NextTicketAsync();
         Assert.Contains("2 x Adana Kebap", first);
         Assert.Contains("acılı", first);
+        Assert.DoesNotContain("Örnek Yazılım", first);
         Assert.Equal(0, sent.UnsentCount);
 
         // Tekrar göndermek bir şey basmaz.
@@ -70,6 +71,7 @@ public class PrintingTests(ApiFactory factory) : IClassFixture<ApiFactory>, IDis
         Assert.Contains("2 x 380,00", bill);
         Assert.Contains("İndirim (%10)", bill);
         Assert.Contains("684,00 TL", bill);
+        Assert.Contains("Yazılım: Örnek Yazılım", bill);
     }
 
     private async Task<(HttpClient Client, OrderResponse Order, ProductResponse Product)> SetupAsync()
@@ -79,6 +81,7 @@ public class PrintingTests(ApiFactory factory) : IClassFixture<ApiFactory>, IDis
         {
             receiptHost = "127.0.0.1", receiptPort = _printer.Port, kitchenHost = (string?)null, kitchenPort = 9100,
             paperWidth = 80, restaurantName = "Test Lokantası", receiptFooter = "Afiyet olsun",
+            receiptSignature = "Yazılım: Örnek Yazılım",
         };
         (await admin.PutAsJsonAsync("/api/settings/printing", settings)).EnsureSuccessStatusCode();
 

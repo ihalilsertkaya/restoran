@@ -160,4 +160,6 @@ export interface PrintSettings {
   paperWidth: 58 | 80
   restaurantName: string | null
   receiptFooter: string | null
+  /** Hesap fişinin en altında küçük yazıyla basılan tek satır. */
+  receiptSignature: string | null
 }

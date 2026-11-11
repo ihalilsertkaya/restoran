@@ -29,6 +29,9 @@ public sealed class EscPos(int width)
     /// <summary>Çift en ve yükseklik: başlıklar için; satıra yarısı kadar karakter sığar.</summary>
     public EscPos Big(bool on = true) => Add(0x1D, 0x21, on ? (byte)0x11 : (byte)0);
 
+    /// <summary>Küçük yazı tipi (Font B): satıra daha çok karakter sığar, göze batmaz.</summary>
+    public EscPos Small(bool on = true) => Add(0x1B, 0x4D, on ? (byte)1 : (byte)0);
+
     /// <summary>Beyaz üstüne siyah (ters) yazı: İPTAL satırları göze çarpsın.</summary>
     public EscPos Inverted(bool on = true) => Add(0x1D, 0x42, on ? (byte)1 : (byte)0);
 

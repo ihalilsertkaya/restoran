@@ -17,7 +17,9 @@ public record PrintSettings(
     [Range(1, 65535)] int KitchenPort,
     [Range(58, 80)] int PaperWidth,
     [MaxLength(60)] string? RestaurantName,
-    [MaxLength(200)] string? ReceiptFooter)
+    [MaxLength(200)] string? ReceiptFooter,
+    /// <summary>Hesap fişinin en altında küçük yazıyla basılan tek satır (ör. yazılım firması). Boşsa basılmaz.</summary>
+    [MaxLength(80)] string? ReceiptSignature = null)
 {
     public const int DefaultPort = 9100;
 
@@ -30,6 +32,7 @@ public record PrintSettings(
         [nameof(PaperWidth)] = "printer.width",
         [nameof(RestaurantName)] = "restaurant.name",
         [nameof(ReceiptFooter)] = "receipt.footer",
+        [nameof(ReceiptSignature)] = "receipt.signature",
     };
 
     /// <summary>Satıra sığan karakter: 80 mm → 48, 58 mm → 32.</summary>
@@ -56,7 +59,8 @@ public record PrintSettings(
             Number(nameof(KitchenPort), DefaultPort),
             Number(nameof(PaperWidth), 80) == 58 ? 58 : 80,
             Text(nameof(RestaurantName)),
-            Text(nameof(ReceiptFooter)));
+            Text(nameof(ReceiptFooter)),
+            Text(nameof(ReceiptSignature)));
     }
 
     public async Task SaveAsync(AppDbContext db, CancellationToken ct)
@@ -68,6 +72,7 @@ public record PrintSettings(
         await Set(nameof(PaperWidth), (PaperWidth == 58 ? 58 : 80).ToString());
         await Set(nameof(RestaurantName), Clean(RestaurantName));
         await Set(nameof(ReceiptFooter), Clean(ReceiptFooter));
+        await Set(nameof(ReceiptSignature), Clean(ReceiptSignature));
         await db.SaveChangesAsync(ct);
 
         async Task Set(string name, string? value)

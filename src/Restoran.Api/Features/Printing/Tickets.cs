@@ -92,7 +92,10 @@ public static class Tickets
         if (settings.ReceiptFooter is not null)
             p.Separator().Center().Wrapped(settings.ReceiptFooter).Left();
 
-        p.Center().Line("Mali değeri yoktur").Left();
+        p.Center().Line("Mali değeri yoktur");
+        if (settings.ReceiptSignature is not null)
+            p.Small().Wrapped(settings.ReceiptSignature).Small(false);
+        p.Left();
         return p.Cut().ToArray();
     }
 

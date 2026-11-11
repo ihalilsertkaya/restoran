@@ -57,6 +57,7 @@ function PrinterForm({ initial }: { initial: PrintSettings }) {
     paperWidth: initial.paperWidth,
     restaurantName: initial.restaurantName ?? '',
     receiptFooter: initial.receiptFooter ?? '',
+    receiptSignature: initial.receiptSignature ?? '',
   })
   const field = (name: keyof typeof form): InputBinding => ({
     value: String(form[name]),
@@ -118,6 +119,19 @@ function PrinterForm({ initial }: { initial: PrintSettings }) {
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="receipt-footer">Alt not</Label>
           <Input id="receipt-footer" className="h-12 text-base" placeholder="Ör. Afiyet olsun! · 0532 000 00 00" {...field('receiptFooter')} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="receipt-signature">Fiş altı imza</Label>
+          <Input
+            id="receipt-signature"
+            className="h-12 text-base"
+            maxLength={80}
+            placeholder="Ör. Yazılım: X Yazılım Çözümleri · 0532 000 00 00"
+            {...field('receiptSignature')}
+          />
+          <p className="text-xs text-muted-foreground">
+            Sadece hesap fişinin en altına, küçük yazıyla basılır. Boş bırakılırsa basılmaz.
+          </p>
         </div>
         <div className="flex flex-col gap-1.5">
           <Label>Kağıt genişliği</Label>
