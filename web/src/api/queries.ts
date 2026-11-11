@@ -1,0 +1,148 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { api } from './client'
+import type {
+  AccountDetail,
+  AccountKind,
+  AccountSummary,
+  Category,
+  DailyReport,
+  DiscountKind,
+  ManagedUser,
+  Order,
+  OrderChannel,
+  PaymentMethod,
+  PrintSettings,
+  Table,
+} from './types'
+
+// Diğer tabletlerdeki değişiklikleri görmek için kısa aralıklarla yenilenir.
+// İleride SignalR ile anlık bildirime geçilebilir.
+const LIVE_REFRESH_MS = 5000
+
+export const keys = {
+  menu: ['menu'] as const,
+  tables: ['tables'] as const,
+  orders: ['orders'] as const,
+  order: (id: number) => ['orders', id] as const,
+  openOrders: ['orders', 'open'] as const,
+  report: (date: string) => ['report', date] as const,
+  me: ['me'] as const,
+  accounts: (kind: AccountKind) => ['accounts', kind] as const,
+  account: (id: number) => ['accounts', 'detail', id] as const,
+  users: ['users'] as const,
+  printer: ['settings', 'printer'] as const,
+}
+
+export const useMenu = () =>
+  useQuery({ queryKey: keys.menu, queryFn: () => api.get<Category[]>('/menu') })
+
+export const useTables = () =>
+  useQuery({ queryKey: keys.tables, queryFn: () => api.get<Table[]>('/tables'), refetchInterval: LIVE_REFRESH_MS })
+
+export const useOpenOrders = () =>
+  useQuery({
+    queryKey: keys.openOrders,
+    queryFn: () => api.get<Order[]>('/orders?status=Open'),
+    refetchInterval: LIVE_REFRESH_MS,
+  })
+
+export const useOrder = (id: number) =>
+  useQuery({ queryKey: keys.order(id), queryFn: () => api.get<Order>(`/orders/${id}`), refetchInterval: LIVE_REFRESH_MS })
+
+export const useDailyReport = (date: string) =>
+  useQuery({ queryKey: keys.report(date), queryFn: () => api.get<DailyReport>(`/reports/daily?date=${date}`) })
+
+export const useAccounts = (kind: AccountKind, enabled = true) =>
+  useQuery({ queryKey: keys.accounts(kind), queryFn: () => api.get<AccountSummary[]>(`/accounts?kind=${kind}`), enabled })
+
+export const useAccount = (id: number | null) =>
+  useQuery({
+    queryKey: keys.account(id ?? 0),
+    queryFn: () => api.get<AccountDetail>(`/accounts/${id}`),
+    enabled: id !== null,
+  })
+
+export const useUsers = () => useQuery({ queryKey: keys.users, queryFn: () => api.get<ManagedUser[]>('/users') })
+
+export const usePrintSettings = () =>
+  useQuery({ queryKey: keys.printer, queryFn: () => api.get<PrintSettings>('/settings/printing') })
+
+export const orderApi = {
+  create: (channel: OrderChannel, tableId?: number) => api.post<Order>('/orders', { channel, tableId }),
+  addItem: (id: number, productId: number, note?: string) =>
+    api.post<Order>(`/orders/${id}/items`, { productId, quantity: 1, note: note || undefined }),
+  changeItem: (id: number, itemId: number, change: { quantityChange?: number; isComplimentary?: boolean; note?: string }) =>
+    api.patch<Order>(`/orders/${id}/items/${itemId}`, change),
+  removeOne: (id: number, productId: number) => api.post<Order>(`/orders/${id}/products/${productId}/remove-one`),
+  cancelItem: (id: number, itemId: number) => api.delete<Order>(`/orders/${id}/items/${itemId}`),
+  applyDiscount: (id: number, kind: DiscountKind, value: number) =>
+    api.put<Order>(`/orders/${id}/discount`, { kind, value }),
+  removeDiscount: (id: number) => api.delete<Order>(`/orders/${id}/discount`),
+  pay: (id: number, amount: number, method: PaymentMethod, accountId?: number) =>
+    api.post<Order>(`/orders/${id}/payments`, { amount, method, accountId }),
+  close: (id: number) => api.post<Order>(`/orders/${id}/close`),
+  move: (id: number, tableId: number) => api.post<Order>(`/orders/${id}/move`, { tableId }),
+  cancel: (id: number) => api.post<Order>(`/orders/${id}/cancel`),
+  sendToKitchen: (id: number) => api.post<Order>(`/orders/${id}/send-to-kitchen`),
+  printBill: (id: number) => api.post<void>(`/orders/${id}/print-bill`),
+}
+
+// Sipariş işlemleri aynı "scope"ta sırayla gönderilir: hızlı art arda dokunuşlarda
+// istekler yarışıp birbirinin sonucunu ezmez.
+const ORDER_SCOPE = { id: 'order-changes' }
+
+/** Sunucudan dönen güncel siparişi önbelleğe yazar, masa planını tazeler. */
+function useStoreOrder() {
+  const queryClient = useQueryClient()
+  return (order: Order) => {
+    queryClient.setQueryData(keys.order(order.id), order)
+    queryClient.invalidateQueries({ queryKey: keys.tables })
+    queryClient.invalidateQueries({ queryKey: keys.openOrders })
+  }
+}
+
+/** Siparişi değiştiren her işlem. */
+export function useOrderMutation() {
+  const storeOrder = useStoreOrder()
+  return useMutation({
+    scope: ORDER_SCOPE,
+    mutationFn: (action: () => Promise<Order>) => action(),
+    onSuccess: storeOrder,
+  })
+}
+
+/**
+ * Menüden ürün ekle / bir azalt. Sunucu cevabını beklemeden ekrandaki adet hemen
+ * değişsin diye bekleyen değişiklikler ürün bazında sayılır (iyimser güncelleme).
+ */
+export function useProductTaps(orderId: number) {
+  const storeOrder = useStoreOrder()
+  const [pending, setPending] = useState<Record<number, number>>({})
+  const adjust = (productId: number, delta: number) =>
+    setPending((p) => ({ ...p, [productId]: (p[productId] ?? 0) + delta }))
+
+  const mutation = useMutation({
+    scope: ORDER_SCOPE,
+    mutationFn: ({ productId, delta }: { productId: number; delta: 1 | -1 }) =>
+      delta > 0 ? orderApi.addItem(orderId, productId) : orderApi.removeOne(orderId, productId),
+    onMutate: ({ productId, delta }) => adjust(productId, delta),
+    onSuccess: storeOrder,
+    onSettled: (_order, _error, { productId, delta }) => adjust(productId, -delta),
+  })
+
+  return {
+    pending,
+    add: (productId: number) => mutation.mutate({ productId, delta: 1 }),
+    removeOne: (productId: number) => mutation.mutate({ productId, delta: -1 }),
+  }
+}
+
+/** Menü / masa yönetimi gibi basit kayıt işlemleri; bitince ilgili listeyi yeniler. */
+export function useSaveMutation(invalidate: readonly unknown[]) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (action: () => Promise<unknown>) => action(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: invalidate }),
+  })
+}

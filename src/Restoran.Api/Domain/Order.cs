@@ -1,0 +1,344 @@
+namespace Restoran.Api.Domain;
+
+public enum OrderChannel { DineIn, Takeaway, Trendyol }
+
+public enum OrderStatus { Open, Paid, Cancelled }
+
+/// <summary>Debt: borca yaz (veresiye) — tutar müşterinin cari hesabına geçer.</summary>
+public enum PaymentMethod { Cash, Card, Iban, Debt }
+
+public enum DiscountKind { Percent, Amount }
+
+/// <summary>
+/// Bir masanın ya da paket siparişin adisyonu. Kalem ekleme, ikram, indirim, iptal
+/// ve ödeme kuralları burada tutulur; endpoint'ler sadece bu metotları çağırır.
+/// </summary>
+public class Order
+{
+    private readonly List<OrderItem> _items = [];
+    private readonly List<Payment> _payments = [];
+
+    private Order() { }
+
+    public int Id { get; private set; }
+    public OrderChannel Channel { get; private set; }
+    public int? TableId { get; private set; }
+    public DiningTable? Table { get; private set; }
+    public OrderStatus Status { get; private set; } = OrderStatus.Open;
+    public string? Note { get; private set; }
+    public DateTime OpenedAt { get; private set; }
+    public DateTime? ClosedAt { get; private set; }
+
+    /// <summary>Yüzde indirim ürün eklendikçe yeniden hesaplanır; tutar indirimi sabittir.</summary>
+    public DiscountKind? DiscountKind { get; private set; }
+    public decimal DiscountValue { get; private set; }
+
+    public IReadOnlyList<OrderItem> Items => _items;
+    public IReadOnlyList<Payment> Payments => _payments;
+
+    /// <summary>İkram ve iptaller hariç ürün toplamı (indirim öncesi).</summary>
+    public decimal Subtotal => _items.Sum(i => i.LineTotal);
+
+    public decimal ComplimentaryAmount => _items
+        .Where(i => i.IsComplimentary && !i.IsCancelled)
+        .Sum(i => i.UnitPrice * i.Quantity);
+
+    public decimal DiscountAmount => DiscountKind switch
+    {
+        Domain.DiscountKind.Percent => Math.Round(Subtotal * DiscountValue / 100, 2),
+        Domain.DiscountKind.Amount => Math.Min(DiscountValue, Subtotal),
+        _ => 0,
+    };
+
+    public decimal Total => Subtotal - DiscountAmount;
+    public decimal PaidAmount => _payments.Sum(p => p.Amount);
+    public decimal Remaining => Total - PaidAmount;
+
+    /// <summary>Mutfağa gidecek değişiklikler (yeni eklenenler ve gönderildikten sonra iptal edilenler).</summary>
+    public IReadOnlyList<OrderItem> KitchenChanges => _items.Where(i => i.KitchenDelta != 0).ToList();
+
+    /// <summary>Mutfağa gönderilmemiş yeni ürün adedi.</summary>
+    public int UnsentCount => _items.Sum(i => Math.Max(0, i.KitchenDelta));
+
+    public static Order Open(OrderChannel channel, int? tableId, string? note, DateTime now)
+    {
+        if (channel == OrderChannel.DineIn && tableId is null)
+            throw new DomainException("Masa siparişi için masa seçilmelidir.");
+        if (channel != OrderChannel.DineIn && tableId is not null)
+            throw new DomainException("Sadece masa siparişine masa atanabilir.");
+
+        return new Order { Channel = channel, TableId = tableId, Note = note, OpenedAt = now };
+    }
+
+    /// <summary>Aynı ürün aynı notla zaten varsa adedi artırılır, yoksa yeni satır açılır.</summary>
+    public OrderItem AddItem(Product product, int quantity, string? note)
+    {
+        EnsureOpen();
+        if (!product.IsAvailable)
+            throw new DomainException($"{product.Name} şu an tükendi.");
+        if (quantity < 1)
+            throw new DomainException("Adet en az 1 olmalıdır.");
+
+        note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        var existing = _items.FirstOrDefault(i =>
+            i.ProductId == product.Id && i.Note == note && i.UnitPrice == product.Price
+            && !i.IsCancelled && !i.IsComplimentary);
+
+        if (existing is not null)
+        {
+            existing.ChangeQuantity(existing.Quantity + quantity);
+            return existing;
+        }
+
+        var item = new OrderItem(product, quantity, note);
+        _items.Add(item);
+        return item;
+    }
+
+    /// <summary>Adedi verilen fark kadar değiştirir (+1 / -1). Fark kullanılır ki hızlı dokunuşlar birbirini ezmesin.</summary>
+    public void ChangeItemQuantity(int itemId, int change)
+    {
+        EnsureOpen();
+        var item = FindActiveItem(itemId);
+        var previous = item.Quantity;
+        if (previous + change < 1)
+            throw new DomainException("Adet en az 1 olmalıdır. Ürünü kaldırmak için iptal edin.");
+
+        ChangeKeepingPaidAmount(() => item.ChangeQuantity(previous + change), () => item.ChangeQuantity(previous));
+    }
+
+    /// <summary>
+    /// Menüdeki "−" butonu: ürünün en son eklenen satırından bir adet düşer,
+    /// satırda tek adet kaldıysa satır iptal edilir.
+    /// </summary>
+    public void RemoveOneOf(int productId)
+    {
+        EnsureOpen();
+        var item = _items.LastOrDefault(i => i.ProductId == productId && !i.IsCancelled && !i.IsComplimentary)
+            ?? _items.LastOrDefault(i => i.ProductId == productId && !i.IsCancelled)
+            ?? throw new DomainException("Bu ürün adisyonda yok.");
+
+        if (item.Quantity > 1)
+            ChangeItemQuantity(item.Id, -1);
+        else
+            ChangeKeepingPaidAmount(item.Cancel, item.Restore);
+    }
+
+    public void SetItemNote(int itemId, string? note)
+    {
+        EnsureOpen();
+        FindActiveItem(itemId).SetNote(string.IsNullOrWhiteSpace(note) ? null : note.Trim());
+    }
+
+    public void CancelItem(int itemId)
+    {
+        EnsureOpen();
+        var item = FindActiveItem(itemId);
+        ChangeKeepingPaidAmount(item.Cancel, item.Restore);
+    }
+
+    public void SetComplimentary(int itemId, bool isComplimentary)
+    {
+        EnsureOpen();
+        var item = FindActiveItem(itemId);
+        var previous = item.IsComplimentary;
+        ChangeKeepingPaidAmount(() => item.SetComplimentary(isComplimentary), () => item.SetComplimentary(previous));
+    }
+
+    public void ApplyDiscount(DiscountKind kind, decimal value)
+    {
+        EnsureOpen();
+        if (value < 0)
+            throw new DomainException("İndirim negatif olamaz.");
+        if (kind == Domain.DiscountKind.Percent && value > 100)
+            throw new DomainException("İndirim yüzdesi 100'den büyük olamaz.");
+        if (kind == Domain.DiscountKind.Amount && value > Subtotal)
+            throw new DomainException("İndirim, adisyon tutarından büyük olamaz.");
+
+        var previousKind = DiscountKind;
+        var previousValue = DiscountValue;
+        ChangeKeepingPaidAmount(
+            () => SetDiscount(value == 0 ? null : kind, value),
+            () => SetDiscount(previousKind, previousValue));
+    }
+
+    private void SetDiscount(DiscountKind? kind, decimal value)
+    {
+        DiscountKind = kind;
+        DiscountValue = kind is null ? 0 : value;
+    }
+
+    public void RemoveDiscount() => ApplyDiscount(Domain.DiscountKind.Amount, 0);
+
+    public void MoveToTable(int tableId)
+    {
+        EnsureOpen();
+        if (Channel != OrderChannel.DineIn)
+            throw new DomainException("Sadece masa siparişi taşınabilir.");
+
+        TableId = tableId;
+    }
+
+    public Payment AddPayment(decimal amount, PaymentMethod method, DateTime now, int? accountId = null, string? takenBy = null)
+    {
+        EnsureOpen();
+        if (method == PaymentMethod.Debt && accountId is null)
+            throw new DomainException("Borca yazmak için müşteri seçilmelidir.");
+        if (method != PaymentMethod.Debt && accountId is not null)
+            throw new DomainException("Müşteri sadece borca yazarken seçilir.");
+        if (Remaining <= 0)
+            throw new DomainException("Bu adisyonda ödenecek tutar yok.");
+        if (amount <= 0)
+            throw new DomainException("Ödeme tutarı sıfırdan büyük olmalıdır.");
+        if (amount > Remaining)
+            throw new DomainException($"Ödeme, kalan tutardan ({Remaining:0.00} ₺) fazla olamaz.");
+
+        var payment = new Payment(amount, method, now, accountId, takenBy);
+        _payments.Add(payment);
+
+        if (Remaining == 0)
+            MarkPaid(now);
+
+        return payment;
+    }
+
+    /// <summary>Tamamı ikram edilmiş ya da %100 indirimli adisyonu ödemesiz kapatır.</summary>
+    public void CloseWithoutPayment(DateTime now)
+    {
+        EnsureOpen();
+        if (_items.All(i => i.IsCancelled))
+            throw new DomainException("Adisyonda ürün yok; kapatmak yerine iptal edin.");
+        if (Remaining != 0)
+            throw new DomainException("Kalan tutar ödenmeden adisyon kapatılamaz.");
+
+        MarkPaid(now);
+    }
+
+    private void MarkPaid(DateTime now)
+    {
+        Status = OrderStatus.Paid;
+        ClosedAt = now;
+    }
+
+    public void Cancel(DateTime now)
+    {
+        EnsureOpen();
+        if (_payments.Count > 0)
+            throw new DomainException("Ödeme alınmış sipariş iptal edilemez.");
+
+        // Kalemler de iptal sayılır: mutfağa gönderilmiş olanlar için İPTAL fişi çıkabilsin.
+        foreach (var item in _items)
+            item.Cancel();
+
+        Status = OrderStatus.Cancelled;
+        ClosedAt = now;
+    }
+
+    /// <summary>
+    /// Mutfak fişi basıldıktan sonra çağrılır. Ödenmiş ya da iptal edilmiş siparişte de çalışır:
+    /// peşin ödenen paket siparişin de, iptal edilen masanın da mutfağa bildirilmesi gerekir.
+    /// </summary>
+    public void MarkSentToKitchen()
+    {
+        foreach (var item in _items)
+            item.MarkSentToKitchen();
+    }
+
+    private OrderItem FindActiveItem(int itemId)
+    {
+        var item = _items.SingleOrDefault(i => i.Id == itemId)
+            ?? throw new DomainException("Sipariş kalemi bulunamadı.");
+        if (item.IsCancelled)
+            throw new DomainException("Bu kalem zaten iptal edilmiş.");
+        return item;
+    }
+
+    /// <summary>
+    /// Değişikliği uygular; toplam, alınmış ödemenin altına düşerse geri alıp hata verir.
+    /// </summary>
+    private void ChangeKeepingPaidAmount(Action change, Action undo)
+    {
+        change();
+        if (Total < PaidAmount)
+        {
+            undo();
+            throw new DomainException("Bu değişiklikle toplam, alınan ödemenin altına düşer.");
+        }
+    }
+
+    private void EnsureOpen()
+    {
+        if (Status != OrderStatus.Open)
+            throw new DomainException("Sipariş kapalı, değişiklik yapılamaz.");
+    }
+}
+
+/// <summary>
+/// Ürün adı ve fiyatı sipariş anında kopyalanır; menüde sonradan yapılan
+/// fiyat değişikliği eski adisyonları etkilemez.
+/// </summary>
+public class OrderItem
+{
+    private OrderItem() { }
+
+    internal OrderItem(Product product, int quantity, string? note)
+    {
+        ProductId = product.Id;
+        ProductName = product.Name;
+        UnitPrice = product.Price;
+        Quantity = quantity;
+        Note = note;
+    }
+
+    public int Id { get; private set; }
+    public int OrderId { get; private set; }
+    public int? ProductId { get; private set; }
+    public string ProductName { get; private set; } = "";
+    public decimal UnitPrice { get; private set; }
+    public int Quantity { get; private set; }
+    public string? Note { get; private set; }
+    public bool IsCancelled { get; private set; }
+    public bool IsComplimentary { get; private set; }
+
+    /// <summary>Mutfağa fişle bildirilmiş adet.</summary>
+    public int SentQuantity { get; private set; }
+
+    /// <summary>Mutfağa henüz bildirilmemiş fark: artı ise yeni ürün, eksi ise iptal.</summary>
+    public int KitchenDelta => (IsCancelled ? 0 : Quantity) - SentQuantity;
+
+    /// <summary>Müşteriye yansıyan tutar: ikram ve iptal 0'dır.</summary>
+    public decimal LineTotal => IsCancelled || IsComplimentary ? 0 : UnitPrice * Quantity;
+
+    internal void ChangeQuantity(int quantity) => Quantity = quantity;
+    internal void Cancel() => IsCancelled = true;
+    internal void Restore() => IsCancelled = false;
+    internal void SetComplimentary(bool value) => IsComplimentary = value;
+    internal void SetNote(string? note) => Note = note;
+    internal void MarkSentToKitchen() => SentQuantity = IsCancelled ? 0 : Quantity;
+}
+
+public class Payment
+{
+    private Payment() { }
+
+    internal Payment(decimal amount, PaymentMethod method, DateTime paidAt, int? accountId, string? takenBy)
+    {
+        Amount = amount;
+        Method = method;
+        PaidAt = paidAt;
+        AccountId = accountId;
+        TakenBy = takenBy;
+    }
+
+    public int Id { get; private set; }
+    public int OrderId { get; private set; }
+    public decimal Amount { get; private set; }
+    public PaymentMethod Method { get; private set; }
+    public DateTime PaidAt { get; private set; }
+
+    /// <summary>Borca yazıldıysa müşterinin cari hesabı.</summary>
+    public int? AccountId { get; private set; }
+
+    /// <summary>Ödemeyi alan kullanıcının adı.</summary>
+    public string? TakenBy { get; private set; }
+}

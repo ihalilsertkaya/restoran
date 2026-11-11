@@ -1,0 +1,163 @@
+// Backend'deki response record'larının karşılıkları (Features/*).
+
+export type OrderChannel = 'DineIn' | 'Takeaway' | 'Trendyol'
+export type OrderStatus = 'Open' | 'Paid' | 'Cancelled'
+/** Debt: borca yaz (veresiye). */
+export type PaymentMethod = 'Cash' | 'Card' | 'Iban' | 'Debt'
+export type UserRole = 'Waiter' | 'Cashier' | 'Admin'
+export type AccountKind = 'Customer' | 'Supplier'
+export type EntryKind = 'Charge' | 'Payment'
+export type DiscountKind = 'Percent' | 'Amount'
+
+export interface Product {
+  id: number
+  categoryId: number
+  name: string
+  price: number
+  isAvailable: boolean
+  sortOrder: number
+  imageUrl: string | null
+}
+
+export interface Category {
+  id: number
+  name: string
+  sortOrder: number
+  products: Product[]
+}
+
+export interface Table {
+  id: number
+  name: string
+  area: string | null
+  sortOrder: number
+  openOrderId: number | null
+  openOrderTotal: number | null
+  openedAt: string | null
+}
+
+export interface OrderItem {
+  id: number
+  productId: number | null
+  productName: string
+  unitPrice: number
+  quantity: number
+  lineTotal: number
+  note: string | null
+  isCancelled: boolean
+  isComplimentary: boolean
+  /** Mutfağa bildirilmemiş fark: artı yeni, eksi iptal. */
+  kitchenDelta: number
+}
+
+export interface Payment {
+  id: number
+  amount: number
+  method: PaymentMethod
+  paidAt: string
+  takenBy: string | null
+}
+
+export interface Order {
+  id: number
+  channel: OrderChannel
+  tableId: number | null
+  tableName: string | null
+  status: OrderStatus
+  note: string | null
+  openedAt: string
+  closedAt: string | null
+  subtotal: number
+  discountKind: DiscountKind | null
+  discountValue: number
+  discountAmount: number
+  complimentaryAmount: number
+  total: number
+  paidAmount: number
+  remaining: number
+  /** Mutfağa gönderilmemiş yeni ürün adedi. */
+  unsentCount: number
+  /** Mutfağa gidecek bir değişiklik (yeni ya da iptal) var mı. */
+  hasKitchenChanges: boolean
+  items: OrderItem[]
+  payments: Payment[]
+}
+
+export interface ProductSales {
+  productName: string
+  quantity: number
+  total: number
+}
+
+export interface DailyReport {
+  date: string
+  paidOrderCount: number
+  cancelledOrderCount: number
+  cashTotal: number
+  cardTotal: number
+  ibanTotal: number
+  debtTotal: number
+  total: number
+  customerCollections: number
+  supplierPayments: number
+  cashInDrawer: number
+  discountTotal: number
+  complimentaryTotal: number
+  topProducts: ProductSales[]
+}
+
+export interface User {
+  id: number
+  name: string
+  role: UserRole
+}
+
+export interface ManagedUser extends User {
+  isActive: boolean
+}
+
+export interface LoginScreen {
+  needsSetup: boolean
+  users: User[]
+}
+
+export interface AccountSummary {
+  id: number
+  kind: AccountKind
+  name: string
+  phone: string | null
+  note: string | null
+  isActive: boolean
+  /** Pozitifse borç açık: müşteri bize, biz tedarikçiye borçluyuz. */
+  balance: number
+  lastEntryAt: string | null
+}
+
+export interface AccountEntry {
+  id: number
+  kind: EntryKind
+  amount: number
+  method: PaymentMethod | null
+  description: string | null
+  orderId: number | null
+  date: string
+  createdBy: string | null
+}
+
+export interface AccountDetail {
+  account: AccountSummary
+  totalCharges: number
+  totalPayments: number
+  entries: AccountEntry[]
+}
+
+/** Mutfak yazıcısı boşsa mutfak fişleri de fiş yazıcısından çıkar. */
+export interface PrintSettings {
+  receiptHost: string | null
+  receiptPort: number
+  kitchenHost: string | null
+  kitchenPort: number
+  paperWidth: 58 | 80
+  restaurantName: string | null
+  receiptFooter: string | null
+}

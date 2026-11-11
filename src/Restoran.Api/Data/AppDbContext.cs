@@ -1,0 +1,84 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Restoran.Api.Domain;
+
+namespace Restoran.Api.Data;
+
+public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<DiningTable> Tables => Set<DiningTable>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<AccountEntry> AccountEntries => Set<AccountEntry>();
+    public DbSet<Setting> Settings => Set<Setting>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder builder)
+    {
+        builder.Properties<string>().HaveMaxLength(200);
+        builder.Properties<decimal>().HavePrecision(10, 2);
+        builder.Properties<Enum>().HaveConversion<string>();
+
+        // Tüm zamanlar UTC saklanır; SQLite tür bilgisini tutmadığı için okurken UTC olarak işaretlenir.
+        builder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        builder.Properties<DateTime?>().HaveConversion<UtcDateTimeConverter>();
+    }
+
+    private class UtcDateTimeConverter() : ValueConverter<DateTime, DateTime>(
+        toDb => toDb.ToUniversalTime(),
+        fromDb => DateTime.SpecifyKind(fromDb, DateTimeKind.Utc));
+
+    protected override void OnModelCreating(ModelBuilder model)
+    {
+        model.Entity<Category>(e =>
+        {
+            e.HasIndex(c => c.Name).IsUnique();
+            e.HasMany(c => c.Products).WithOne(p => p.Category).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        model.Entity<DiningTable>(e =>
+        {
+            e.ToTable("Tables");
+            e.HasIndex(t => t.Name).IsUnique();
+        });
+
+        model.Entity<Order>(e =>
+        {
+            e.HasOne(o => o.Table).WithMany().OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(o => o.Items).WithOne().HasForeignKey(i => i.OrderId);
+            e.HasMany(o => o.Payments).WithOne().HasForeignKey(p => p.OrderId);
+            e.Ignore(o => o.KitchenChanges); // hesaplanan liste, tablo ilişkisi değil
+            e.HasIndex(o => o.Status);
+
+            // Bir masada aynı anda tek açık adisyon olabilir (iki tablet aynı anda açmaya çalışırsa da).
+            e.HasIndex(o => o.TableId).IsUnique().HasFilter($"\"Status\" = '{nameof(OrderStatus.Open)}'");
+            e.HasIndex(o => o.ClosedAt);
+        });
+
+        model.Entity<OrderItem>(e =>
+        {
+            e.HasOne<Product>().WithMany().HasForeignKey(i => i.ProductId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        model.Entity<Payment>(e =>
+        {
+            e.HasIndex(p => p.PaidAt);
+            e.HasOne<Account>().WithMany().HasForeignKey(p => p.AccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        model.Entity<User>(e => e.HasIndex(u => u.Name).IsUnique());
+
+        model.Entity<Account>(e =>
+        {
+            e.HasIndex(a => new { a.Kind, a.Name }).IsUnique();
+            e.HasMany(a => a.Entries).WithOne().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        model.Entity<AccountEntry>(e => e.HasIndex(x => x.Date));
+
+        model.Entity<Setting>(e => e.HasKey(s => s.Key));
+    }
+}

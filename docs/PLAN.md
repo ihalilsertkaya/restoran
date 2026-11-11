@@ -1,0 +1,58 @@
+# Restoran Yazılımı — Plan
+
+Tek restoranda (akraba işletmesi) kullanılacak. Satış / çoklu şube hedefi yok; bu yüzden
+**sade tutuyoruz**: tek API projesi, tek SQLite dosyası, gereksiz katman yok.
+
+## Teknik kararlar
+
+| Konu | Karar | Neden |
+|---|---|---|
+| Backend | ASP.NET Core 10 (LTS) Minimal API | Kasım 2028'e kadar destekli, az kod |
+| Veritabanı | SQLite (WAL modu) + EF Core | Kurulum yok, yedek = dosya kopyalamak. Birkaç tablet için fazlasıyla yeterli |
+| Yapı | Özellik klasörleri (`Features/Menu`, `Features/Orders`…) | Bir özelliğin tüm kodu tek yerde |
+| İş kuralları | `Domain/Order.cs` içinde | Endpoint'ler ince kalır, kurallar test edilebilir |
+| Para | `decimal`, sipariş anında fiyat kopyalanır | Menü fiyatı değişince eski adisyon bozulmaz |
+| Zaman | UTC saklanır, raporda İstanbul saatine çevrilir | |
+| Hatalar | İş kuralı → 400 + ProblemDetails (Türkçe mesaj) | Arayüz mesajı direkt gösterebilir |
+| Arayüz | React + Vite + TanStack Query, düz CSS | Tablette akıcı; build çıktısını API servis eder, tek program çalışır |
+| Tabletler arası güncelleme | Şimdilik 5 sn'de bir yenileme | Basit; F2'de SignalR |
+
+PostgreSQL'e geçmek gerekirse (pek olası değil): EF Core sayesinde paket + bağlantı cümlesi değişir, migration yeniden üretilir.
+
+## Aşamalar
+
+### F1 — Çekirdek (✅ başladı)
+- [x] Menü: kategori, ürün, fiyat, **tükendi** anahtarı
+- [x] Masalar: bölge (Salon/Bahçe), masa planında açık adisyon ve tutarı
+- [x] Adisyon: masa / paket siparişi, ürün ekleme (not ile: "acılı", "soğansız"), kalem iptali, masa taşıma
+- [x] Ödeme: nakit / kart, parçalı ödeme, tam ödenince masa boşalır
+- [x] Gün sonu raporu: nakit/kart toplamı, en çok satanlar
+- [x] Arayüz: masa planı, adisyon, menü/masa yönetimi, gün sonu (telefon, tablet, PC uyumlu)
+- [x] İndirim (yüzde / tutar) ve ikram, adet artır/azalt, para üstü, hesabı kişiye bölme (tutar olarak)
+- [x] Ödeme yöntemleri: nakit, kredi kartı, IBAN, borca yaz (veresiye)
+- [x] Finans: müşteri ve tedarikçi cari hesapları (borç, tahsilat, alım, ödeme, bakiye)
+- [x] Kullanıcılar, PIN ile giriş, rol yetkileri (garson / kasa / yönetici)
+- [x] Yazıcı ayarı (IP / port) ve test fişi
+- [x] Ürün görselleri, kolay ürün ekleme / düzenleme
+- [x] Mutfak fişi: "Mutfağa gönder" ile sadece gönderilmemiş ürünler; sonradan çıkarılanlar için İPTAL fişi
+- [x] Hesap fişi yazdırma (restoran adı, alt not, 80 / 58 mm), ayrı mutfak yazıcısı desteği
+
+### F2 — Günlük kullanım
+- [ ] Ürün seçenekleri (porsiyon, ekstra) ve sık kullanılan notlar
+- [ ] Ürün bazlı hesap bölme (seçilen ürünleri ayrı ödeme)
+- [ ] Gerçek zamanlı güncelleme (SignalR): bir tabletteki değişiklik diğerlerinde anında görünsün
+- [ ] Otomatik yedek (günlük kopya + bulut)
+
+### F3 — Trendyol Yemek entegrasyonu
+- [ ] Trendyol satıcı API bilgileri (supplierId, API key/secret) restorandan alınır
+- [ ] Arka plan servisi yeni siparişleri belirli aralıklarla çeker → `Channel = Trendyol` sipariş açılır, mutfağa fiş düşer
+- [ ] Sipariş durumunu geri bildirme (kabul / hazırlanıyor / yola çıktı)
+- [ ] Trendyol ürünleri ile menü ürünlerinin eşleştirilmesi
+- [ ] Rapor ayrımı: salon / paket / Trendyol
+
+### Sonra (ihtiyaç olursa)
+- Stok / reçete, cari (veresiye) hesap, QR menü, mutfak ekranı
+
+## Kurulum hedefi
+Restorandaki bir PC (Windows ya da Linux) API'yi çalıştırır, tabletler aynı Wi‑Fi'dan
+`http://<pc-ip>:5000` adresine bağlanır. PC'ye modemden sabit IP verilir.

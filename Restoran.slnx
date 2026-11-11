@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Restoran.Api/Restoran.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Restoran.Api.Tests/Restoran.Api.Tests.csproj" />
+  </Folder>
+</Solution>
