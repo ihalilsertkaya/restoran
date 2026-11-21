@@ -163,3 +163,31 @@ export interface PrintSettings {
   /** Hesap fişinin en altında küçük yazıyla basılan tek satır. */
   receiptSignature: string | null
 }
+
+/** Şifre sunucudan geri gelmez; sadece kayıtlı olup olmadığı (hasPassword) bilinir. */
+export interface MailSettings {
+  host: string | null
+  port: number
+  user: string | null
+  hasPassword: boolean
+  fromAddress: string | null
+  fromName: string | null
+  recipients: string | null
+  dailyEnabled: boolean
+  dailyTime: string
+  weeklyEnabled: boolean
+  weeklyTime: string
+  monthlyEnabled: boolean
+  monthlyTime: string
+  isConfigured: boolean
+}
+
+export type ReportKind = 'Daily' | 'Weekly' | 'Monthly'
+
+/** Sistem ön kontrolünün bir satırı: Ok ✔, Warning (ayarlanmamış), Error ✘. */
+export interface StatusCheck {
+  id: string
+  title: string
+  state: 'Ok' | 'Warning' | 'Error'
+  detail: string
+}

@@ -1,0 +1,189 @@
+using System.Net.Sockets;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Restoran.Api.Common;
+using Restoran.Api.Data;
+using Restoran.Api.Features.Printing;
+using Restoran.Api.Features.Reporting;
+
+namespace Restoran.Api.Features.System;
+
+public enum CheckState { Ok, Warning, Error }
+
+/// <summary>Ön kontrolün tek satırı: ✔ (Ok), ! (Warning: ayarlanmamış) veya ✘ (Error: çalışmıyor).</summary>
+public record StatusCheck(string Id, string Title, CheckState State, string Detail);
+
+public static class SystemStatusEndpoints
+{
+    private const long MinFreeBytes = 500L * 1024 * 1024;
+    private const long WarnFreeBytes = 2L * 1024 * 1024 * 1024;
+    private static readonly TimeSpan MaxBackupAge = TimeSpan.FromHours(36);
+
+    public static void MapSystemStatusEndpoints(this IEndpointRouteBuilder api) =>
+        api.MapGet("/system/status", GetStatus).WithTags("Sistem").RequireAuthorization(Policies.Admin);
+
+    private static async Task<Ok<IReadOnlyList<StatusCheck>>> GetStatus(
+        AppDbContext db, IConfiguration configuration, TimeProvider clock, CancellationToken ct)
+    {
+        var print = await PrintSettings.LoadAsync(db, ct);
+        var mail = await MailSettings.LoadAsync(db, ct);
+        var dataDir = DataDirectory(db);
+
+        var checks = new List<StatusCheck>
+        {
+            await Database(db, ct),
+            WritableFolder("datadir", "Veri klasörü yazılabilir", dataDir),
+            DiskSpace(dataDir),
+            TimeZone(clock),
+            await Printer("printer", "Fiş yazıcısı", print.Receipt, ct),
+        };
+        if (print.KitchenHost is not null)
+            checks.Add(await Printer("kitchen", "Mutfak yazıcısı", print.Kitchen, ct));
+        checks.Add(await Mail(db, mail, ct));
+        checks.Add(Backup(configuration["Backup:Dir"]));
+
+        return TypedResults.Ok<IReadOnlyList<StatusCheck>>(checks);
+    }
+
+    private static async Task<StatusCheck> Database(AppDbContext db, CancellationToken ct)
+    {
+        const string id = "database", title = "Veritabanı";
+        try
+        {
+            if (!await db.Database.CanConnectAsync(ct))
+                return new(id, title, CheckState.Error, "Veritabanına bağlanılamıyor.");
+            var pending = (await db.Database.GetPendingMigrationsAsync(ct)).Count();
+            return pending > 0
+                ? new(id, title, CheckState.Error, $"{pending} güncelleme uygulanmamış. Uygulamayı yeniden başlatın.")
+                : new(id, title, CheckState.Ok, "Hazır, güncel.");
+        }
+        catch (Exception e)
+        {
+            return new(id, title, CheckState.Error, e.Message);
+        }
+    }
+
+    private static StatusCheck WritableFolder(string id, string title, string? directory)
+    {
+        if (directory is null)
+            return new(id, title, CheckState.Error, "Veri klasörü belirlenemedi.");
+        try
+        {
+            var probe = Path.Combine(directory, $".yazma-testi-{Guid.NewGuid():N}");
+            File.WriteAllText(probe, "ok");
+            File.Delete(probe);
+            return new(id, title, CheckState.Ok, directory);
+        }
+        catch (Exception e)
+        {
+            return new(id, title, CheckState.Error, $"{directory} klasörüne yazılamıyor: {e.Message}");
+        }
+    }
+
+    private static StatusCheck DiskSpace(string? directory)
+    {
+        const string id = "disk", title = "Disk alanı";
+        try
+        {
+            var free = new DriveInfo(directory ?? "/").AvailableFreeSpace;
+            var detail = $"{free / 1024.0 / 1024 / 1024:N1} GB boş";
+            return free switch
+            {
+                < MinFreeBytes => new(id, title, CheckState.Error, $"{detail}. Yer çok az, kayıt yapılamayabilir."),
+                < WarnFreeBytes => new(id, title, CheckState.Warning, $"{detail}. Yakında dolabilir."),
+                _ => new(id, title, CheckState.Ok, detail),
+            };
+        }
+        catch (Exception e)
+        {
+            return new(id, title, CheckState.Warning, $"Okunamadı: {e.Message}");
+        }
+    }
+
+    private static StatusCheck TimeZone(TimeProvider clock)
+    {
+        const string id = "timezone", title = "Saat dilimi (Türkiye)";
+        try
+        {
+            return new(id, title, CheckState.Ok, LocalTime.Now(clock).ToString("dd.MM.yyyy HH:mm"));
+        }
+        catch (Exception e)
+        {
+            return new(id, title, CheckState.Error, e.Message);
+        }
+    }
+
+    private static async Task<StatusCheck> Printer(string id, string title, (string Host, int Port)? printer, CancellationToken ct)
+    {
+        if (printer is not var (host, port))
+            return new(id, title, CheckState.Warning, "IP adresi girilmemiş (Ayarlar → Yazıcı).");
+        return await CanConnectAsync(host, port, TimeSpan.FromSeconds(2), ct)
+            ? new(id, title, CheckState.Ok, $"{host}:{port} yanıt veriyor.")
+            : new(id, title, CheckState.Error, $"{host}:{port} bağlanılamadı. Yazıcı açık ve aynı ağda mı?");
+    }
+
+    private static async Task<StatusCheck> Mail(AppDbContext db, MailSettings mail, CancellationToken ct)
+    {
+        const string id = "mail", title = "E-posta raporları";
+        if (!mail.IsConfigured)
+            return new(id, title, CheckState.Warning, "Sunucu veya alıcı girilmemiş (Ayarlar → E-posta).");
+        if (!await CanConnectAsync(mail.Host!, mail.Port, TimeSpan.FromSeconds(3), ct))
+            return new(id, title, CheckState.Error, $"{mail.Host}:{mail.Port} sunucusuna ulaşılamıyor. İnternet var mı?");
+
+        var last = new List<string>();
+        foreach (var kind in Enum.GetValues<ReportKind>().Where(mail.IsEnabled))
+        {
+            var sent = await SettingsStore.GetAsync(db, ReportService.LastSentKey(kind), ct);
+            last.Add($"{Label(kind)}: {sent ?? "henüz yok"}");
+        }
+        return last.Count == 0
+            ? new(id, title, CheckState.Warning, "Sunucu hazır ama hiçbir rapor açık değil.")
+            : new(id, title, CheckState.Ok, "Sunucu yanıt veriyor. Son gönderilen dönem — " + string.Join(" · ", last));
+
+        static string Label(ReportKind kind) => kind switch
+        {
+            ReportKind.Daily => "günlük",
+            ReportKind.Weekly => "haftalık",
+            _ => "aylık",
+        };
+    }
+
+    private static StatusCheck Backup(string? directory)
+    {
+        const string id = "backup", title = "Gece yedeği";
+        if (string.IsNullOrWhiteSpace(directory))
+            return new(id, title, CheckState.Warning, "Yedek klasörü tanımlı değil (kurulum betiği ayarlar).");
+        if (!Directory.Exists(directory))
+            return new(id, title, CheckState.Error, $"{directory} klasörü yok.");
+
+        var newest = new DirectoryInfo(directory).EnumerateFileSystemInfos().OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
+        if (newest is null)
+            return new(id, title, CheckState.Warning, "Henüz yedek alınmamış.");
+        var age = DateTime.UtcNow - newest.LastWriteTimeUtc;
+        var detail = $"Son yedek: {newest.Name} ({(int)age.TotalHours} saat önce)";
+        return age > MaxBackupAge ? new(id, title, CheckState.Error, detail) : new(id, title, CheckState.Ok, detail);
+    }
+
+    private static string? DataDirectory(AppDbContext db)
+    {
+        var source = new SqliteConnectionStringBuilder(db.Database.GetConnectionString()).DataSource;
+        return Path.GetDirectoryName(Path.GetFullPath(source));
+    }
+
+    private static async Task<bool> CanConnectAsync(string host, int port, TimeSpan timeout, CancellationToken ct)
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(timeout);
+        try
+        {
+            using var client = new TcpClient();
+            await client.ConnectAsync(host, port, cts.Token);
+            return true;
+        }
+        catch (Exception e) when (e is SocketException or IOException or OperationCanceledException && !ct.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+}

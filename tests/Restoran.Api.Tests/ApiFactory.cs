@@ -1,8 +1,11 @@
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Restoran.Api.Domain;
 using Restoran.Api.Features.Auth;
+using Restoran.Api.Features.Reporting;
 
 namespace Restoran.Api.Tests;
 
@@ -14,12 +17,16 @@ public class ApiFactory : WebApplicationFactory<Program>
     private readonly SemaphoreSlim _setupLock = new(1, 1);
     private Dictionary<UserRole, int>? _userIds;
 
+    /// <summary>Gerçek SMTP yerine kullanılan sahte gönderici.</summary>
+    public FakeMailer Mailer { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         Directory.CreateDirectory(_dataDir);
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Default", $"Data Source={Path.Combine(_dataDir, "test.db")};Pooling=False");
         builder.UseSetting("Storage:Images", Path.Combine(_dataDir, "images"));
+        builder.ConfigureTestServices(services => services.AddSingleton<IMailSender>(Mailer));
     }
 
     /// <summary>Verilen rolde giriş yapmış bir istemci (her istemcinin kendi çerezi vardır).</summary>

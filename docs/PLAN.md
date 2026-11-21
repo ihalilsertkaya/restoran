@@ -56,3 +56,11 @@ PostgreSQL'e geçmek gerekirse (pek olası değil): EF Core sayesinde paket + ba
 ## Kurulum hedefi
 Restorandaki bir PC (Windows ya da Linux) API'yi çalıştırır, tabletler aynı Wi‑Fi'dan
 `http://<pc-ip>:5000` adresine bağlanır. PC'ye modemden sabit IP verilir.
+
+## Kurulum ve raporlama
+
+- [x] Ayarlar → E-posta (SMTP, alıcılar, test maili) ve günlük / haftalık / aylık ciro raporu (zamanlayıcı, kaçırılan raporu sonradan gönderir)
+- [x] Ayarlar → Sistem: veritabanı, klasör, disk, saat dilimi, yazıcılar, e-posta ve yedek için ✔ / ! / ✘ ön kontrol
+- [x] `deploy/paketle.sh` (self-contained paket), `kur.sh` (adım adım ✔/✘, tek adım tekrarı), `guncelle.sh` (yedek + geri dönüş), `yedekle.sh` (gece yedeği)
+- [ ] Restoran PC'sinde gerçek kurulum denemesi (`sudo ./kur.sh`)
+- [ ] Lisans anahtarı + makineye bağlama (isteğe bağlı)

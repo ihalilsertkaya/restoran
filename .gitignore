@@ -486,3 +486,6 @@ data/
 
 # Arayüz build çıktısı (web/ içinden npm run build ile üretilir)
 src/Restoran.Api/wwwroot/
+
+# Paketleme çıktısı
+dist/

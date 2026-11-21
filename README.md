@@ -40,7 +40,29 @@ kod değişince sayfa kendiliğinden yenilenir. Aynı Wi‑Fi'daki tabletten `ht
 
 Yetkiler backend'de de kontrol edilir (`Common/Auth.cs`), arayüzde sadece gizlenmez.
 
-## Restoranda çalıştırma (tek program)
+## Restoran bilgisayarına kurulum (Debian)
+
+Geliştirme bilgisayarında tek paket üretilir. Pakette sadece derlenmiş uygulama vardır, kaynak kod yoktur:
+
+```bash
+./deploy/paketle.sh          # testleri çalıştırır, dist/restoran-<sürüm>-linux-x64.tar.gz üretir
+```
+
+Restoran PC'sinde (paketi USB veya ağla kopyalayıp):
+
+```bash
+tar xzf restoran-*.tar.gz && cd restoran-*/
+sudo ./kur.sh                # adım adım ✔ / ✘ gösterir; hata olan adım tek başına tekrar denenir:
+sudo ./kur.sh --sadece paketler
+sudo ./guncelle.sh           # sonraki sürümlerde: yedek alır, geçer, açılmazsa eski sürüme döner
+```
+
+Kurulum: servis kullanıcısı, `/opt/restoran` (uygulama), `/var/lib/restoran` (veritabanı, görseller, yedekler),
+açılışta başlayan systemd servisi, kapak kapanınca uyumama ve her gece 04:30'da yedek. Tabletler `http://<pc-ip>:5000` adresine bağlanır.
+Ayarlar → **Sistem** sayfası yazıcı, e-posta, disk ve yedek durumunu ✔ / ✘ ile gösterir;
+Ayarlar → **E-posta** günlük, haftalık ve aylık ciro raporlarını mail olarak gönderir.
+
+## Elle çalıştırma (geliştirme / deneme)
 
 Arayüz build edilip API'nin `wwwroot` klasörüne konur; böylece sadece API çalışır:
 
@@ -48,8 +70,6 @@ Arayüz build edilip API'nin `wwwroot` klasörüne konur; böylece sadece API ç
 cd web && npm run build && cd ..
 dotnet run --project src/Restoran.Api -c Release --no-launch-profile --urls http://0.0.0.0:5000
 ```
-
-Tabletler `http://<pc-ip>:5000` adresine bağlanır.
 
 Model değişince migration:
 

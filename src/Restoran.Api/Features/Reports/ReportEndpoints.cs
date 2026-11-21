@@ -41,67 +41,22 @@ public static class ReportEndpoints
     {
         // Restoran tek lokasyonda; gün sınırları Türkiye saatine göre hesaplanır.
         var day = date ?? DateOnly.FromDateTime(LocalTime.Now(clock));
-        var (from, to) = UtcRangeOf(day);
-
-        var payments = await db.Payments
-            .AsNoTracking()
-            .Where(p => p.PaidAt >= from && p.PaidAt < to)
-            .ToListAsync(ct);
-
-        var closedOrders = await db.Orders
-            .AsNoTracking()
-            .Include(o => o.Items)
-            .Where(o => o.ClosedAt >= from && o.ClosedAt < to && o.Status != OrderStatus.Open)
-            .ToListAsync(ct);
-
-        var paidOrders = closedOrders.Where(o => o.Status == OrderStatus.Paid).ToList();
-
-        var topProducts = paidOrders
-            .SelectMany(o => o.Items)
-            .Where(i => !i.IsCancelled && !i.IsComplimentary)
-            .GroupBy(i => i.ProductName)
-            .Select(g => new ProductSales(g.Key, g.Sum(i => i.Quantity), g.Sum(i => i.LineTotal)))
-            .OrderByDescending(p => p.Quantity)
-            .Take(10)
-            .ToList();
-
-        decimal Sum(PaymentMethod method) => payments.Where(p => p.Method == method).Sum(p => p.Amount);
-
-        // Cari hesaplardaki günün ödeme hareketleri (veresiye tahsilatı, tedarikçiye ödeme).
-        var accountPayments = await db.AccountEntries
-            .AsNoTracking()
-            .Where(e => e.Kind == EntryKind.Payment && e.Date >= from && e.Date < to)
-            .Join(db.Accounts, e => e.AccountId, a => a.Id, (e, a) => new { e.Amount, e.Method, a.Kind })
-            .ToListAsync(ct);
-
-        var collections = accountPayments.Where(e => e.Kind == AccountKind.Customer).ToList();
-        var supplierPayments = accountPayments.Where(e => e.Kind == AccountKind.Supplier).ToList();
-        var cashInDrawer = Sum(PaymentMethod.Cash)
-            + collections.Where(e => e.Method == PaymentMethod.Cash).Sum(e => e.Amount)
-            - supplierPayments.Where(e => e.Method == PaymentMethod.Cash).Sum(e => e.Amount);
+        var r = await ReportBuilder.BuildAsync(db, day, day, ct);
 
         return TypedResults.Ok(new DailyReport(
             day,
-            paidOrders.Count,
-            closedOrders.Count(o => o.Status == OrderStatus.Cancelled),
-            Sum(PaymentMethod.Cash),
-            Sum(PaymentMethod.Card),
-            Sum(PaymentMethod.Iban),
-            Sum(PaymentMethod.Debt),
-            payments.Sum(p => p.Amount),
-            collections.Sum(e => e.Amount),
-            supplierPayments.Sum(e => e.Amount),
-            cashInDrawer,
-            paidOrders.Sum(o => o.DiscountAmount),
-            paidOrders.Sum(o => o.ComplimentaryAmount),
-            topProducts));
-    }
-
-    private static (DateTime From, DateTime To) UtcRangeOf(DateOnly day)
-    {
-        var start = day.ToDateTime(TimeOnly.MinValue);
-        return (
-            TimeZoneInfo.ConvertTimeToUtc(start, LocalTime.Zone),
-            TimeZoneInfo.ConvertTimeToUtc(start.AddDays(1), LocalTime.Zone));
+            r.PaidOrderCount,
+            r.CancelledOrderCount,
+            r.CashTotal,
+            r.CardTotal,
+            r.IbanTotal,
+            r.DebtTotal,
+            r.Total,
+            r.CustomerCollections,
+            r.SupplierPayments,
+            r.CashInDrawer,
+            r.DiscountTotal,
+            r.ComplimentaryTotal,
+            r.TopProducts));
     }
 }

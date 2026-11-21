@@ -8,11 +8,13 @@ import type {
   Category,
   DailyReport,
   DiscountKind,
+  MailSettings,
   ManagedUser,
   Order,
   OrderChannel,
   PaymentMethod,
   PrintSettings,
+  StatusCheck,
   Table,
 } from './types'
 
@@ -32,6 +34,8 @@ export const keys = {
   account: (id: number) => ['accounts', 'detail', id] as const,
   users: ['users'] as const,
   printer: ['settings', 'printer'] as const,
+  mail: ['settings', 'mail'] as const,
+  systemStatus: ['system', 'status'] as const,
 }
 
 export const useMenu = () =>
@@ -67,6 +71,13 @@ export const useUsers = () => useQuery({ queryKey: keys.users, queryFn: () => ap
 
 export const usePrintSettings = () =>
   useQuery({ queryKey: keys.printer, queryFn: () => api.get<PrintSettings>('/settings/printing') })
+
+export const useMailSettings = () =>
+  useQuery({ queryKey: keys.mail, queryFn: () => api.get<MailSettings>('/settings/mail') })
+
+/** Her açılışta yeniden kontrol eder; eski sonucu göstermesin. */
+export const useSystemStatus = () =>
+  useQuery({ queryKey: keys.systemStatus, queryFn: () => api.get<StatusCheck[]>('/system/status'), gcTime: 0 })
 
 export const orderApi = {
   create: (channel: OrderChannel, tableId?: number) => api.post<Order>('/orders', { channel, tableId }),
