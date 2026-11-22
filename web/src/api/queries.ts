@@ -27,9 +27,9 @@ import type {
   Table,
 } from './types'
 
-// Diğer tabletlerdeki değişiklikleri görmek için kısa aralıklarla yenilenir.
-// İleride SignalR ile anlık bildirime geçilebilir.
-const LIVE_REFRESH_MS = 5000
+// Diğer tabletlerdeki değişiklikleri görmek için 3 saniyede bir yenilenir (sekme arka plandayken durur).
+// Tek restoran ve birkaç cihaz için yeterli; SignalR'ın getireceği karmaşıklığa değmez.
+const LIVE_REFRESH_MS = 3000
 
 export const keys = {
   menu: ['menu'] as const,

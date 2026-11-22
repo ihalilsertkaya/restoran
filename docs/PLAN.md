@@ -15,7 +15,7 @@ Tek restoranda kullanılacak. Satış / çoklu şube hedefi yok; bu yüzden
 | Zaman | UTC saklanır, raporda İstanbul saatine çevrilir | |
 | Hatalar | İş kuralı → 400 + ProblemDetails (Türkçe mesaj) | Arayüz mesajı direkt gösterebilir |
 | Arayüz | React + Vite + TanStack Query, düz CSS | Tablette akıcı; build çıktısını API servis eder, tek program çalışır |
-| Tabletler arası güncelleme | Şimdilik 5 sn'de bir yenileme | Basit; F2'de SignalR |
+| Tabletler arası güncelleme | 3 sn'de bir yenileme (sekme arka plandayken durur) | Basit ve sağlam; tek restoran için SignalR'a gerek yok |
 
 PostgreSQL'e geçmek gerekirse (pek olası değil): EF Core sayesinde paket + bağlantı cümlesi değişir, migration yeniden üretilir.
 
@@ -40,7 +40,7 @@ PostgreSQL'e geçmek gerekirse (pek olası değil): EF Core sayesinde paket + ba
 ### F2 — Günlük kullanım
 - [x] Ürün seçenekleri (porsiyon, ekstra; zorunlu/çoklu grup, fiyat farkı) ve yöneticinin düzenlediği sık kullanılan notlar
 - [x] Ürün bazlı hesap bölme (seçilen ürünleri ayrı ödeme; tutar kalan tutardan oranla hesaplanır, indirimle tutarlı)
-- [ ] Gerçek zamanlı güncelleme (SignalR): bir tabletteki değişiklik diğerlerinde anında görünsün
+- [x] Tabletler arası güncelleme: 3 sn'lik yenileme yeterli bulundu (SignalR yapılmayacak)
 - [x] Otomatik yedek (günlük kopya + rclone ile bulut, durum Sistem sayfasında)
 
 ### F3 — Trendyol Yemek entegrasyonu

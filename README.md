@@ -257,7 +257,7 @@ GET  /api/reports/daily?date=2026-11-10
 
 ## Yol haritası
 
-Ayrıntılar [docs/PLAN.md](docs/PLAN.md) içinde. Sıradakiler: anlık güncelleme (SignalR). Öneri ve katkılar için issue açabilirsiniz.
+Ayrıntılar [docs/PLAN.md](docs/PLAN.md) içinde. Öneri ve katkılar için issue açabilirsiniz.
 
 ## Lisans
 
