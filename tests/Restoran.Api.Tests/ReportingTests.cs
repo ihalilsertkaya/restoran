@@ -85,6 +85,8 @@ public class MailAndReportTests(ApiFactory factory) : IClassFixture<ApiFactory>,
         _admin = await factory.LoginAsync(UserRole.Admin);
         factory.Mailer.Clear();
         factory.Mailer.Fail = false;
+        foreach (var file in Directory.GetFiles(factory.BackupDir))
+            File.Delete(file);
     }
 
     public Task DisposeAsync() => Task.CompletedTask;
@@ -221,6 +223,46 @@ public class MailAndReportTests(ApiFactory factory) : IClassFixture<ApiFactory>,
         // Yazıcı ve yedek ayarlanmamış: hata değil, uyarı.
         Assert.Equal(CheckState.Warning, checks.Single(c => c.Id == "printer").State);
         Assert.Equal(CheckState.Warning, checks.Single(c => c.Id == "backup").State);
+    }
+
+    private async Task<StatusCheck> CheckAsync(string id) =>
+        (await _admin.GetFromJsonAsync<List<StatusCheck>>("/api/system/status", OrderFlowTests.Json))!.Single(c => c.Id == id);
+
+    private static string Stamp(TimeSpan ago) => DateTime.UtcNow.Subtract(ago).ToString("yyyy-MM-ddTHH:mm:ssZ");
+
+    [Fact]
+    public async Task Local_backup_check_only_counts_real_backup_files()
+    {
+        // Bulut durum dosyası "yeni yedek" gibi görünmemeli.
+        await File.WriteAllTextAsync(Path.Combine(factory.BackupDir, ".bulut-durum"), $"ok|{Stamp(TimeSpan.Zero)}");
+        Assert.Equal(CheckState.Warning, (await CheckAsync("backup")).State);
+
+        await File.WriteAllTextAsync(Path.Combine(factory.BackupDir, "yedek-2026-11-22_043000.tar.gz"), "x");
+        Assert.Equal(CheckState.Ok, (await CheckAsync("backup")).State);
+
+        File.SetLastWriteTimeUtc(Path.Combine(factory.BackupDir, "yedek-2026-11-22_043000.tar.gz"), DateTime.UtcNow.AddDays(-3));
+        Assert.Equal(CheckState.Error, (await CheckAsync("backup")).State);
+    }
+
+    [Fact]
+    public async Task Cloud_backup_check_reports_missing_ok_failed_and_stale()
+    {
+        Assert.Equal(CheckState.Warning, (await CheckAsync("cloud-backup")).State); // ayarlanmamış
+
+        var file = Path.Combine(factory.BackupDir, ".bulut-durum");
+        await File.WriteAllTextAsync(file, $"ok|{Stamp(TimeSpan.FromHours(3))}");
+        Assert.Equal(CheckState.Ok, (await CheckAsync("cloud-backup")).State);
+
+        await File.WriteAllTextAsync(file, $"hata|{Stamp(TimeSpan.FromHours(1))}|network unreachable");
+        var failed = await CheckAsync("cloud-backup");
+        Assert.Equal(CheckState.Error, failed.State);
+        Assert.Contains("network unreachable", failed.Detail);
+
+        await File.WriteAllTextAsync(file, $"ok|{Stamp(TimeSpan.FromHours(60))}");
+        Assert.Equal(CheckState.Error, (await CheckAsync("cloud-backup")).State); // 36 saatten eski
+
+        await File.WriteAllTextAsync(file, "bozuk");
+        Assert.Equal(CheckState.Error, (await CheckAsync("cloud-backup")).State);
     }
 
     private async Task<T> PostAsync<T>(string url, object body)

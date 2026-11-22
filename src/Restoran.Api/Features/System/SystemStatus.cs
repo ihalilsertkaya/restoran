@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Sockets;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Data.Sqlite;
@@ -42,6 +43,7 @@ public static class SystemStatusEndpoints
             checks.Add(await Printer("kitchen", "Mutfak yazıcısı", print.Kitchen, ct));
         checks.Add(await Mail(db, mail, ct));
         checks.Add(Backup(configuration["Backup:Dir"]));
+        checks.Add(CloudBackup(configuration["Backup:Dir"], clock));
 
         return TypedResults.Ok<IReadOnlyList<StatusCheck>>(checks);
     }
@@ -157,12 +159,37 @@ public static class SystemStatusEndpoints
         if (!Directory.Exists(directory))
             return new(id, title, CheckState.Error, $"{directory} klasörü yok.");
 
-        var newest = new DirectoryInfo(directory).EnumerateFileSystemInfos().OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
+        // Sadece gerçek yedek dosyaları sayılır (bulut durum dosyası vb. "yeni yedek" gibi görünmesin).
+        var newest = new DirectoryInfo(directory).EnumerateFiles("yedek-*.tar.gz").OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
         if (newest is null)
             return new(id, title, CheckState.Warning, "Henüz yedek alınmamış.");
         var age = DateTime.UtcNow - newest.LastWriteTimeUtc;
         var detail = $"Son yedek: {newest.Name} ({(int)age.TotalHours} saat önce)";
         return age > MaxBackupAge ? new(id, title, CheckState.Error, detail) : new(id, title, CheckState.Ok, detail);
+    }
+
+    /// <summary>Yedekleme betiği (yedekle.sh) bulut kopyasının sonucunu <c>.bulut-durum</c> dosyasına yazar: "ok|zaman" veya "hata|zaman|sebep".</summary>
+    private static StatusCheck CloudBackup(string? directory, TimeProvider clock)
+    {
+        const string id = "cloud-backup", title = "Bulut yedeği";
+        var file = string.IsNullOrWhiteSpace(directory) ? null : Path.Combine(directory, ".bulut-durum");
+        if (file is null || !File.Exists(file))
+            return new(id, title, CheckState.Warning, "Ayarlanmamış. Yedeği buluta da almak için kurulum klasöründe: sudo ./bulut-kur.sh");
+
+        var parts = File.ReadAllText(file).Trim().Split('|');
+        if (parts.Length < 2 || !DateTimeOffset.TryParse(parts[1], CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var when))
+            return new(id, title, CheckState.Error, "Durum dosyası okunamadı. Yedeği elle çalıştırın: sudo systemctl start restoran-yedek");
+
+        var local = LocalTime.FromUtc(when.UtcDateTime).ToString("dd.MM.yyyy HH:mm");
+        if (parts[0] != "ok")
+            return new(id, title, CheckState.Error, $"Son deneme başarısız ({local}): {(parts.Length > 2 ? parts[2] : "bilinmeyen hata")}. İnternet ve bulut hesabını kontrol edin.");
+
+        var age = clock.GetUtcNow() - when;
+        var detail = $"Son kopyalama: {local} ({(int)age.TotalHours} saat önce)";
+        return age > MaxBackupAge
+            ? new(id, title, CheckState.Error, detail + ". Gece kopyalaması çalışmıyor.")
+            : new(id, title, CheckState.Ok, detail);
     }
 
     private static string? DataDirectory(AppDbContext db)

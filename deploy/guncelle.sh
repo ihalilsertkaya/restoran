@@ -33,7 +33,11 @@ else
   fail "Yedek alınamadı; güncelleme durduruldu (hiçbir şey değişmedi)."; exit 1
 fi
 
-# 2) Yeni sürümü yan klasöre koy
+# 2) Yedek ve bulut betikleri yeni sürümle birlikte yenilenir
+install -m 755 -o root -g root "$PKG_DIR/yedekle.sh" "$APP_DIR/yedekle.sh"
+[[ -f "$PKG_DIR/bulut-kur.sh" ]] && install -m 755 -o root -g root "$PKG_DIR/bulut-kur.sh" "$APP_DIR/bulut-kur.sh"
+
+# 3) Yeni sürümü yan klasöre koy
 NEW_RELEASE="$APP_DIR/releases/$NEW_VERSION"
 rm -rf "$NEW_RELEASE.tmp"
 if cp -a "$PKG_DIR/app" "$NEW_RELEASE.tmp" && cp "$PKG_DIR/VERSION" "$NEW_RELEASE.tmp/VERSION" && chmod +x "$NEW_RELEASE.tmp/Restoran.Api"; then
@@ -52,7 +56,7 @@ wait_healthy() {
   return 1
 }
 
-# 3) Geçiş
+# 4) Geçiş
 ln -sfn "$NEW_RELEASE" "$APP_DIR/current"
 systemctl restart restoran
 if wait_healthy; then
@@ -66,6 +70,6 @@ else
   exit 1
 fi
 
-# 4) Eski sürümleri temizle (son $KEEP_RELEASES kalır)
+# 5) Eski sürümleri temizle (son $KEEP_RELEASES kalır)
 ls -1dt "$APP_DIR"/releases/*/ 2>/dev/null | tail -n +"$((KEEP_RELEASES + 1))" | xargs -r rm -rf
 ok "Güncelleme tamam: $NEW_VERSION"

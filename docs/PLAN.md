@@ -41,7 +41,7 @@ PostgreSQL'e geçmek gerekirse (pek olası değil): EF Core sayesinde paket + ba
 - [ ] Ürün seçenekleri (porsiyon, ekstra) ve sık kullanılan notlar
 - [ ] Ürün bazlı hesap bölme (seçilen ürünleri ayrı ödeme)
 - [ ] Gerçek zamanlı güncelleme (SignalR): bir tabletteki değişiklik diğerlerinde anında görünsün
-- [ ] Otomatik yedek (günlük kopya + bulut)
+- [x] Otomatik yedek (günlük kopya + rclone ile bulut, durum Sistem sayfasında)
 
 ### F3 — Trendyol Yemek entegrasyonu
 - [ ] Trendyol satıcı API bilgileri (supplierId, API key/secret) restorandan alınır

@@ -74,6 +74,7 @@ do_kapak() {
   while read -r t; do [[ -n "$t" ]] && systemctl unmask "$t"; done < "$MASK_FILE" 2>/dev/null || true
   systemctl kill -s HUP systemd-logind 2>/dev/null || true
 }
+do_bulut() { rm -f "$DATA_DIR/rclone.conf" "$DATA_DIR/bulut.env" "$DATA_DIR/yedek/.bulut-durum"; }
 do_veri() { [[ "$DATA_DIR" == /var/lib/restoran ]] && rm -rf -- "$DATA_DIR"; }
 do_kullanici() { userdel "$SERVICE_USER"; getent group "$SERVICE_USER" >/dev/null && groupdel "$SERVICE_USER" 2>/dev/null; return 0; }
 do_durum() { [[ "$STATE_DIR" == /var/lib/restoran-kur ]] && rm -rf -- "$STATE_DIR"; }
@@ -101,6 +102,9 @@ step "Gece yedeği zamanlayıcısı kaldırıldı" \
 step "Uygulama dosyaları silindi ($APP_DIR)" \
   '[[ -d "$APP_DIR" ]]' \
   "$APP_DIR klasörü silinir (uygulama ve eski sürümler; veri DEĞİL)" do_uygulama
+step "Bulut erişim bilgisi silindi (rclone.conf)" \
+  '[[ -f "$DATA_DIR/rclone.conf" || -f "$DATA_DIR/bulut.env" ]]' \
+  "Bulut hesabı erişim anahtarı bu bilgisayardan silinir (bulutta duran yedeklere dokunulmaz)" do_bulut
 step "Uyumama ayarları geri alındı" \
   '[[ -f /etc/systemd/logind.conf.d/restoran.conf || -s "$MASK_FILE" ]]' \
   "logind ayarı silinir, kur.sh'ın engellediği uyku hedefleri tekrar açılır" do_kapak

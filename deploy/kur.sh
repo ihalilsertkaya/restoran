@@ -133,6 +133,8 @@ User=$SERVICE_USER
 Group=$SERVICE_USER
 Environment=RESTORAN_DATA=$DATA_DIR/data
 Environment=RESTORAN_BACKUP=$DATA_DIR/yedek
+# Bulut yedeği açıldıysa (bulut-kur.sh) RESTORAN_CLOUD ve RCLONE_CONFIG buradan gelir.
+EnvironmentFile=-$DATA_DIR/bulut.env
 ExecStart=$APP_DIR/yedekle.sh
 UNIT
 }
@@ -274,12 +276,14 @@ do_kapak() {
 
 check_yedek() {
   [[ -x "$APP_DIR/yedekle.sh" ]] || { echo "yedekle.sh kurulu değil"; return 1; }
+  cmp -s "$PKG_DIR/yedekle.sh" "$APP_DIR/yedekle.sh" || { echo "yedekle.sh paketten farklı (eski sürüm)"; return 1; }
   cmp -s <(unit_backup_service) /etc/systemd/system/restoran-yedek.service || { echo "Yedek servisi eksik"; return 1; }
   cmp -s <(unit_backup_timer) /etc/systemd/system/restoran-yedek.timer || { echo "Yedek zamanlayıcısı eksik"; return 1; }
   systemctl is-enabled --quiet restoran-yedek.timer || { echo "Yedek zamanlayıcısı açık değil"; return 1; }
 }
 do_yedek() {
   install -m 755 -o root -g root "$PKG_DIR/yedekle.sh" "$APP_DIR/yedekle.sh"
+  [[ -f "$PKG_DIR/bulut-kur.sh" ]] && install -m 755 -o root -g root "$PKG_DIR/bulut-kur.sh" "$APP_DIR/bulut-kur.sh"
   unit_backup_service > /etc/systemd/system/restoran-yedek.service
   unit_backup_timer > /etc/systemd/system/restoran-yedek.timer
   systemctl daemon-reload
@@ -371,7 +375,7 @@ elif ((${#failed[@]} == 0)); then
   echo "${GREEN}${BOLD}Kurulum tamam.${RESET}"
   for ip in $(hostname -I 2>/dev/null); do echo "  Tabletlerden / telefondan:  http://$ip:$PORT"; done
   echo "  İlk açılışta tarayıcıda yönetici hesabı oluşturma ekranı gelir."
-  echo "  Sonra: Ayarlar → Yazıcı, E-posta, Sistem."
+  echo "  Sonra: Ayarlar → Yazıcı, E-posta, Sistem. Yedeği buluta da almak için: sudo ./bulut-kur.sh"
 else
   echo "${RED}${BOLD}Tamamlanamayan adımlar: ${failed[*]}${RESET}"
   echo "Sebebi giderip yalnızca o adımı tekrar deneyin (diğerleri bozulmaz):"

@@ -20,9 +20,14 @@ public class ApiFactory : WebApplicationFactory<Program>
     /// <summary>Gerçek SMTP yerine kullanılan sahte gönderici.</summary>
     public FakeMailer Mailer { get; } = new();
 
+    /// <summary>Sistem durumu testleri için yedek klasörü (boş başlar).</summary>
+    public string BackupDir => Path.Combine(_dataDir, "yedek");
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         Directory.CreateDirectory(_dataDir);
+        Directory.CreateDirectory(BackupDir);
+        builder.UseSetting("Backup:Dir", BackupDir);
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Default", $"Data Source={Path.Combine(_dataDir, "test.db")};Pooling=False");
         builder.UseSetting("Storage:Images", Path.Combine(_dataDir, "images"));

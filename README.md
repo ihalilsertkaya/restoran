@@ -163,9 +163,20 @@ Yazıcıya modemden sabit IP verin; adres değişirse fiş çıkmaz. Yazıcıya 
 ## Yedekleme ve geri yükleme
 
 Her gece 04:30'da veritabanı ve ürün görselleri `/var/lib/restoran/yedek/yedek-<tarih>.tar.gz` olarak yedeklenir, son 14 yedek tutulur.
-Elle yedek: `sudo -u restoran env RESTORAN_DATA=/var/lib/restoran/data RESTORAN_BACKUP=/var/lib/restoran/yedek /opt/restoran/yedekle.sh`
+Elle yedek almak için: `sudo systemctl start restoran-yedek`
 
-Yedekler aynı bilgisayardadır; bilgisayar bozulursa onlar da gider. **Yedek klasörünü düzenli olarak başka bir yere** (harici disk, bulut) kopyalayın.
+Yerel yedekler bilgisayarla birlikte gider; bu yüzden yedeği **buluta da** alın:
+
+```bash
+sudo /opt/restoran/bulut-kur.sh          # sihirbaz: rclone'u kurar, bulut hesabını bağlatır, dener, açar
+sudo /opt/restoran/bulut-kur.sh --durum  # bulut yedeği durumu
+sudo /opt/restoran/bulut-kur.sh --kapat  # kapatır ve erişim bilgisini bilgisayardan siler
+```
+
+[rclone](https://rclone.org/) sayesinde Google Drive, Dropbox, OneDrive, S3, SFTP ve onlarca başka hedef desteklenir.
+Yedek önce yerelde alınır, sonra buluta kopyalanır; internet yoksa yerel yedek yine alınır, **kaçan geceler bir sonraki başarılı çalışmada kendiliğinden tamamlanır**.
+Bulutta 60 gün tutulur. Sonuç **Ayarlar → Sistem** sayfasında ✔ / ✘ görünür; son kopyalama 36 saatten eskiyse veya başarısızsa uyarır.
+Yedeğin içinde tüm adisyon ve cari verisi vardır: bu iş için ayrı, sadece sizin erişebildiğiniz bir hesap kullanın.
 
 Geri yükleme:
 
@@ -198,7 +209,7 @@ Kaldırma, kurulumun yaptığı her şeyi geri alır (servis, zamanlayıcı, uyu
 ## Geliştirme
 
 ```bash
-dotnet test                                   # 40 test: iş kuralları, uçtan uca API akışı, yazıcı ve e-posta taklitleriyle
+dotnet test                                   # 42 test: iş kuralları, uçtan uca API akışı, yazıcı ve e-posta taklitleriyle
 cd web && npm run lint && npx tsc -b          # arayüz denetimi
 dotnet ef migrations add <Ad> -p src/Restoran.Api -o Data/Migrations   # model değişince
 ```
@@ -213,7 +224,7 @@ web/src/
   api/         Fetch istemcisi, tipler, React Query kancaları
   pages/       Masalar, Adisyon, Menü ve Masalar, Gün Sonu, Finans, Ayarlar
   components/  ui/ = shadcn/ui bileşenleri, ResponsiveDialog (PC'de pencere, telefonda alttan panel)
-deploy/        paketle.sh, kur.sh, guncelle.sh, kaldir.sh, yedekle.sh
+deploy/        paketle.sh, kur.sh, guncelle.sh, kaldir.sh, yedekle.sh, bulut-kur.sh
 tests/         OrderTests, OrderFlowTests, PrintingTests, RoleAndFinanceTests, ReportingTests
 ```
 
