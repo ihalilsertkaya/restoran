@@ -8,6 +8,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 {
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<OptionGroup> OptionGroups => Set<OptionGroup>();
     public DbSet<DiningTable> Tables => Set<DiningTable>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<Payment> Payments => Set<Payment>();
@@ -57,6 +58,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasIndex(o => o.TableId).IsUnique().HasFilter($"\"Status\" = '{nameof(OrderStatus.Open)}'");
             e.HasIndex(o => o.ClosedAt);
         });
+
+        model.Entity<Product>(e =>
+            e.HasMany(p => p.OptionGroups).WithOne().HasForeignKey(g => g.ProductId).OnDelete(DeleteBehavior.Cascade));
+
+        model.Entity<OptionGroup>(e =>
+            e.HasMany(g => g.Options).WithOne().HasForeignKey(o => o.OptionGroupId).OnDelete(DeleteBehavior.Cascade));
 
         model.Entity<OrderItem>(e =>
         {

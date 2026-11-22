@@ -10,7 +10,8 @@ namespace Restoran.Api.Features.Orders;
 
 public record CreateOrderRequest(OrderChannel Channel, int? TableId, [MaxLength(500)] string? Note);
 
-public record AddItemRequest(int ProductId, [Range(1, 100)] int Quantity = 1, [MaxLength(200)] string? Note = null);
+/// <summary>OptionIds: ürünün seçenek grupları için seçilen seçenekler (zorunlu gruplar boş bırakılamaz).</summary>
+public record AddItemRequest(int ProductId, [Range(1, 100)] int Quantity = 1, [MaxLength(200)] string? Note = null, List<int>? OptionIds = null);
 
 /// <summary>Kalemde değişiklik. Gönderilmeyen alan değişmez; Note = "" notu siler.</summary>
 public record ChangeItemRequest([Range(-100, 100)] int? QuantityChange, bool? IsComplimentary, [MaxLength(200)] string? Note);
@@ -89,10 +90,12 @@ public static class OrderEndpoints
     private static async Task<Results<Ok<OrderResponse>, NotFound>> AddItem(
         int id, AddItemRequest request, AppDbContext db, CancellationToken ct)
     {
-        var product = await db.Products.FindAsync([request.ProductId], ct)
+        var product = await db.Products.Include(p => p.OptionGroups).ThenInclude(g => g.Options)
+            .FirstOrDefaultAsync(p => p.Id == request.ProductId, ct)
             ?? throw new DomainException("Ürün bulunamadı.");
+        var options = product.ChooseOptions(request.OptionIds ?? []);
 
-        return await UpdateAsync(db, id, o => o.AddItem(product, request.Quantity, request.Note), ct);
+        return await UpdateAsync(db, id, o => o.AddItem(product, request.Quantity, request.Note, options), ct);
     }
 
     private static Task<Results<Ok<OrderResponse>, NotFound>> ChangeItem(

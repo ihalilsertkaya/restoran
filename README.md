@@ -29,6 +29,7 @@ Aylık abonelik yok, internet kesilince restoran durmaz, tüm veri sizin bilgisa
 | **Ödeme** | Nakit, kredi kartı, IBAN, **borca yaz (veresiye)**, parçalı ödeme, **ürüne göre hesap bölme** (her misafir kendi ürünlerini öder), para üstü, yüzde veya tutar indirimi, ikram |
 | **Fiş yazdırma** | Ağ üzerindeki termal fiş yazıcılarına (ESC/POS) doğrudan basar. **Kasa ve mutfak için ayrı yazıcı** kullanılabilir. 80 / 58 mm, Türkçe karakter desteği. "Mutfağa gönder" sadece henüz gönderilmemiş ürünleri basar, sonradan çıkarılan ürün için **İPTAL fişi** çıkar |
 | **Menü** | Kategori, ürün, fiyat, ürün görseli, **tükendi** anahtarı. Sipariş anında fiyat kopyalanır, menü fiyatı değişince eski adisyonlar bozulmaz |
+| **Ürün seçenekleri** | Porsiyon (yarım/tam), ekstra malzeme, pişirme gibi **seçenek grupları**: zorunlu veya isteğe bağlı, tekli veya çoklu seçim, **fiyat farkı** (yarım −60 ₺, peynir +25 ₺). Seçimler mutfak ve hesap fişinde görünür. Yöneticinin düzenlediği **hazır notlar** ("Soğansız") tek dokunuşla eklenir |
 | **Finans** | Müşteri (veresiye) ve tedarikçi cari hesapları: borç, tahsilat, alım, ödeme, bakiye |
 | **Raporlar** | Gün sonu raporu (nakit/kart/IBAN, kasadaki nakit, en çok satanlar) ve **e-postayla otomatik günlük / haftalık / aylık rapor** (önceki dönemle karşılaştırmalı) |
 | **Kullanıcılar** | PIN ile giriş, üç rol (Garson / Kasa / Yönetici). Yetkiler sunucuda da denetlenir, arayüzde sadece gizlenmez |
@@ -209,7 +210,7 @@ Kaldırma, kurulumun yaptığı her şeyi geri alır (servis, zamanlayıcı, uyu
 ## Geliştirme
 
 ```bash
-dotnet test                                   # 51 test: iş kuralları, uçtan uca API akışı, yazıcı ve e-posta taklitleriyle
+dotnet test                                   # 63 test: iş kuralları, uçtan uca API akışı, yazıcı ve e-posta taklitleriyle
 cd web && npm run lint && npx tsc -b          # arayüz denetimi
 dotnet ef migrations add <Ad> -p src/Restoran.Api -o Data/Migrations   # model değişince
 ```
@@ -242,8 +243,7 @@ GET  /api/reports/daily?date=2026-11-10
 
 ## Yol haritası
 
-Ayrıntılar [docs/PLAN.md](docs/PLAN.md) içinde. Sıradakiler: ürün seçenekleri (porsiyon, ekstra),
-anlık güncelleme (SignalR), Trendyol Yemek entegrasyonu. Öneri ve katkılar için issue açabilirsiniz.
+Ayrıntılar [docs/PLAN.md](docs/PLAN.md) içinde. Sıradakiler: anlık güncelleme (SignalR), Trendyol Yemek entegrasyonu. Öneri ve katkılar için issue açabilirsiniz.
 
 ## Lisans
 

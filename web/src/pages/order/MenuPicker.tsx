@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { useMenu, useProductTaps } from '../../api/queries'
+import { OptionDialog } from './OptionDialog'
 import type { Category, Order, Product } from '../../api/types'
 import { formatMoney } from '../../format'
 
@@ -15,6 +16,8 @@ export function MenuPicker({ order }: { order: Order }) {
   const menu = useMenu()
   const taps = useProductTaps(order.id)
   const [query, setQuery] = useState<string | null>(null)
+  // Seçenekli (porsiyon, ekstra…) bir ürüne dokunulunca seçim penceresi açılır.
+  const [choosing, setChoosing] = useState<Product | null>(null)
   const categories = (menu.data ?? []).filter((c) => c.products.length > 0)
   const activeId = useActiveSection(categories, query === null)
 
@@ -34,9 +37,11 @@ export function MenuPicker({ order }: { order: Order }) {
       product={product}
       quantity={(quantities.get(product.id) ?? 0) + (taps.pending[product.id] ?? 0)}
       disabled={!isOpen}
+      hasOptions={product.optionGroups.length > 0}
       onAdd={() => {
         navigator.vibrate?.(10)
-        taps.add(product.id)
+        if (product.optionGroups.length > 0) setChoosing(product)
+        else taps.add(product.id)
       }}
       onRemove={() => taps.removeOne(product.id)}
     />
@@ -90,6 +95,14 @@ export function MenuPicker({ order }: { order: Order }) {
           ))
         )}
       </div>
+      <OptionDialog
+        product={choosing}
+        onClose={() => setChoosing(null)}
+        onAdd={(product, optionIds, quantity) => {
+          taps.addWithOptions(product.id, optionIds, quantity)
+          setChoosing(null)
+        }}
+      />
     </section>
   )
 }
@@ -103,12 +116,14 @@ function ProductTile({
   product,
   quantity,
   disabled,
+  hasOptions,
   onAdd,
   onRemove,
 }: {
   product: Product
   quantity: number
   disabled: boolean
+  hasOptions: boolean
   onAdd: () => void
   onRemove: () => void
 }) {
@@ -138,6 +153,7 @@ function ProductTile({
         )}
         <span className={cn('flex min-w-0 flex-col gap-0.5 py-2.5 sm:gap-2 sm:p-3', !product.imageUrl && 'pl-4 sm:min-h-24 sm:justify-between')}>
           <span className="font-medium">{product.name}</span>
+          {hasOptions && !soldOut && <span className="-mt-0.5 text-xs text-muted-foreground">Seçenekli</span>}
           <span className={cn('text-sm font-semibold text-primary', soldOut && 'text-destructive')}>
             {soldOut ? 'Tükendi' : formatMoney(product.price)}
           </span>

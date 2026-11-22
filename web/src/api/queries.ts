@@ -35,6 +35,7 @@ export const keys = {
   users: ['users'] as const,
   printer: ['settings', 'printer'] as const,
   mail: ['settings', 'mail'] as const,
+  quickNotes: ['settings', 'quick-notes'] as const,
   systemStatus: ['system', 'status'] as const,
 }
 
@@ -72,6 +73,10 @@ export const useUsers = () => useQuery({ queryKey: keys.users, queryFn: () => ap
 export const usePrintSettings = () =>
   useQuery({ queryKey: keys.printer, queryFn: () => api.get<PrintSettings>('/settings/printing') })
 
+/** Sık kullanılan sipariş notları; yöneticinin düzenlediği liste. */
+export const useQuickNotes = () =>
+  useQuery({ queryKey: keys.quickNotes, queryFn: () => api.get<string[]>('/settings/quick-notes'), staleTime: 60_000 })
+
 export const useMailSettings = () =>
   useQuery({ queryKey: keys.mail, queryFn: () => api.get<MailSettings>('/settings/mail') })
 
@@ -81,8 +86,13 @@ export const useSystemStatus = () =>
 
 export const orderApi = {
   create: (channel: OrderChannel, tableId?: number) => api.post<Order>('/orders', { channel, tableId }),
-  addItem: (id: number, productId: number, note?: string) =>
-    api.post<Order>(`/orders/${id}/items`, { productId, quantity: 1, note: note || undefined }),
+  addItem: (id: number, productId: number, options?: { note?: string; optionIds?: number[]; quantity?: number }) =>
+    api.post<Order>(`/orders/${id}/items`, {
+      productId,
+      quantity: options?.quantity ?? 1,
+      note: options?.note || undefined,
+      optionIds: options?.optionIds?.length ? options.optionIds : undefined,
+    }),
   changeItem: (id: number, itemId: number, change: { quantityChange?: number; isComplimentary?: boolean; note?: string }) =>
     api.patch<Order>(`/orders/${id}/items/${itemId}`, change),
   removeOne: (id: number, productId: number) => api.post<Order>(`/orders/${id}/products/${productId}/remove-one`),
@@ -138,19 +148,24 @@ export function useProductTaps(orderId: number) {
 
   const mutation = useMutation({
     scope: ORDER_SCOPE,
-    mutationFn: ({ productId, delta }: { productId: number; delta: 1 | -1 }) =>
-      delta > 0 ? orderApi.addItem(orderId, productId) : orderApi.removeOne(orderId, productId),
-    onMutate: ({ productId, delta }) => adjust(productId, delta),
+    mutationFn: ({ productId, delta, optionIds, quantity }: TapRequest) =>
+      delta > 0 ? orderApi.addItem(orderId, productId, { optionIds, quantity }) : orderApi.removeOne(orderId, productId),
+    onMutate: ({ productId, delta, quantity }) => adjust(productId, delta * quantity),
     onSuccess: storeOrder,
-    onSettled: (_order, _error, { productId, delta }) => adjust(productId, -delta),
+    onSettled: (_order, _error, { productId, delta, quantity }) => adjust(productId, -delta * quantity),
   })
 
   return {
     pending,
-    add: (productId: number) => mutation.mutate({ productId, delta: 1 }),
-    removeOne: (productId: number) => mutation.mutate({ productId, delta: -1 }),
+    add: (productId: number) => mutation.mutate({ productId, delta: 1, quantity: 1 }),
+    /** Seçenekli ürün: seçilen seçenekler ve adetle eklenir. */
+    addWithOptions: (productId: number, optionIds: number[], quantity: number) =>
+      mutation.mutate({ productId, delta: 1, optionIds, quantity }),
+    removeOne: (productId: number) => mutation.mutate({ productId, delta: -1, quantity: 1 }),
   }
 }
+
+type TapRequest = { productId: number; delta: 1 | -1; quantity: number; optionIds?: number[] }
 
 /** Menü / masa yönetimi gibi basit kayıt işlemleri; bitince ilgili listeyi yeniler. */
 export function useSaveMutation(invalidate: readonly unknown[]) {

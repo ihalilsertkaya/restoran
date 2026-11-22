@@ -9,6 +9,22 @@ export type AccountKind = 'Customer' | 'Supplier'
 export type EntryKind = 'Charge' | 'Payment'
 export type DiscountKind = 'Percent' | 'Amount'
 
+/** Seçenek: priceDelta ürün fiyatına eklenir (eksi olabilir: yarım porsiyon). */
+export interface ProductOption {
+  id: number
+  name: string
+  priceDelta: number
+}
+
+/** Porsiyon, ekstra, pişirme gibi seçenek grubu. */
+export interface OptionGroup {
+  id: number
+  name: string
+  isRequired: boolean
+  allowMultiple: boolean
+  options: ProductOption[]
+}
+
 export interface Product {
   id: number
   categoryId: number
@@ -17,6 +33,7 @@ export interface Product {
   isAvailable: boolean
   sortOrder: number
   imageUrl: string | null
+  optionGroups: OptionGroup[]
 }
 
 export interface Category {
@@ -50,6 +67,8 @@ export interface OrderItem {
   kitchenDelta: number
   /** "Ürüne göre öde" ile ayrı ödenmiş adet. */
   settledQuantity: number
+  /** Seçilen seçenekler ("Yarım, Ekstra peynir"); yoksa null. */
+  options: string | null
 }
 
 export interface Payment {

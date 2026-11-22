@@ -142,6 +142,36 @@ namespace Restoran.Api.Data.Migrations
                     b.ToTable("Tables", (string)null);
                 });
 
+            modelBuilder.Entity("Restoran.Api.Domain.OptionGroup", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("AllowMultiple")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsRequired")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.ToTable("OptionGroups");
+                });
+
             modelBuilder.Entity("Restoran.Api.Domain.Order", b =>
                 {
                     b.Property<int>("Id")
@@ -202,6 +232,10 @@ namespace Restoran.Api.Data.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Options")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
@@ -311,6 +345,34 @@ namespace Restoran.Api.Data.Migrations
                     b.ToTable("Products");
                 });
 
+            modelBuilder.Entity("Restoran.Api.Domain.ProductOption", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("OptionGroupId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("PriceDelta")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OptionGroupId");
+
+                    b.ToTable("ProductOption");
+                });
+
             modelBuilder.Entity("Restoran.Api.Domain.Setting", b =>
                 {
                     b.Property<string>("Key")
@@ -366,6 +428,15 @@ namespace Restoran.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Restoran.Api.Domain.OptionGroup", b =>
+                {
+                    b.HasOne("Restoran.Api.Domain.Product", null)
+                        .WithMany("OptionGroups")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Restoran.Api.Domain.Order", b =>
                 {
                     b.HasOne("Restoran.Api.Domain.DiningTable", "Table")
@@ -415,6 +486,15 @@ namespace Restoran.Api.Data.Migrations
                     b.Navigation("Category");
                 });
 
+            modelBuilder.Entity("Restoran.Api.Domain.ProductOption", b =>
+                {
+                    b.HasOne("Restoran.Api.Domain.OptionGroup", null)
+                        .WithMany("Options")
+                        .HasForeignKey("OptionGroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Restoran.Api.Domain.Account", b =>
                 {
                     b.Navigation("Entries");
@@ -425,11 +505,21 @@ namespace Restoran.Api.Data.Migrations
                     b.Navigation("Products");
                 });
 
+            modelBuilder.Entity("Restoran.Api.Domain.OptionGroup", b =>
+                {
+                    b.Navigation("Options");
+                });
+
             modelBuilder.Entity("Restoran.Api.Domain.Order", b =>
                 {
                     b.Navigation("Items");
 
                     b.Navigation("Payments");
+                });
+
+            modelBuilder.Entity("Restoran.Api.Domain.Product", b =>
+                {
+                    b.Navigation("OptionGroups");
                 });
 #pragma warning restore 612, 618
         }

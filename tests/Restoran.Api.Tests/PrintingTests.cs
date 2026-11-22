@@ -74,6 +74,33 @@ public class PrintingTests(ApiFactory factory) : IClassFixture<ApiFactory>, IDis
         Assert.Contains("Yazılım: Örnek Yazılım", bill);
     }
 
+    [Fact]
+    public async Task Kitchen_and_bill_show_the_chosen_options()
+    {
+        var (client, order, _) = await SetupAsync();
+        var admin = await factory.LoginAsync(UserRole.Admin);
+        var category = await Post<CategoryResponse>(admin, "/api/categories", new { name = $"P{Guid.NewGuid():N}" });
+        var groups = new[]
+        {
+            new { name = "Porsiyon", isRequired = true, allowMultiple = false, options = new[] { new { name = "Yarım", priceDelta = -60m } } },
+            new { name = "Ekstra", isRequired = false, allowMultiple = true, options = new[] { new { name = "Ekstra peynir", priceDelta = 25m } } },
+        };
+        var pide = await Post<ProductResponse>(admin, "/api/products", new { name = "Pide", price = 200m, categoryId = category.Id, optionGroups = groups });
+        var optionIds = pide.OptionGroups.SelectMany(g => g.Options).Select(o => o.Id).ToArray();
+
+        await Post(client, $"/api/orders/{order.Id}/items", new { productId = pide.Id, quantity = 2, note = "acılı", optionIds });
+        await Post(client, $"/api/orders/{order.Id}/send-to-kitchen");
+        var kitchen = await _printer.NextTicketAsync();
+        Assert.Contains("2 x Pide", kitchen);
+        Assert.Contains("+ Yarım, Ekstra peynir", kitchen);
+        Assert.Contains("acılı", kitchen);
+
+        await client.PostAsync($"/api/orders/{order.Id}/print-bill", null);
+        var bill = await _printer.NextTicketAsync();
+        Assert.Contains("Yarım, Ekstra peynir", bill);
+        Assert.Contains("2 x 165,00", bill);     // 200 − 60 + 25
+    }
+
     private async Task<(HttpClient Client, OrderResponse Order, ProductResponse Product)> SetupAsync()
     {
         var admin = await factory.LoginAsync(UserRole.Admin);

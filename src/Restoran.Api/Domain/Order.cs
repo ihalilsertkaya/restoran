@@ -70,8 +70,11 @@ public class Order
         return new Order { Channel = channel, TableId = tableId, Note = note, OpenedAt = now };
     }
 
-    /// <summary>Aynı ürün aynı notla zaten varsa adedi artırılır, yoksa yeni satır açılır.</summary>
-    public OrderItem AddItem(Product product, int quantity, string? note)
+    /// <summary>
+    /// Aynı ürün aynı not, aynı seçenekler ve aynı fiyatla zaten varsa adedi artırılır, yoksa yeni satır açılır.
+    /// Seçeneklerin fiyat farkı birim fiyata eklenir (ör. Yarım porsiyon −40 ₺).
+    /// </summary>
+    public OrderItem AddItem(Product product, int quantity, string? note, IReadOnlyList<ChosenOption>? options = null)
     {
         EnsureOpen();
         if (!product.IsAvailable)
@@ -80,8 +83,12 @@ public class Order
             throw new DomainException("Adet en az 1 olmalıdır.");
 
         note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        options ??= [];
+        var unitPrice = Math.Max(0, product.Price + options.Sum(o => o.PriceDelta));
+        var optionsText = options.Count == 0 ? null : string.Join(", ", options.Select(o => o.Name));
+
         var existing = _items.FirstOrDefault(i =>
-            i.ProductId == product.Id && i.Note == note && i.UnitPrice == product.Price
+            i.ProductId == product.Id && i.Note == note && i.Options == optionsText && i.UnitPrice == unitPrice
             && !i.IsCancelled && !i.IsComplimentary);
 
         if (existing is not null)
@@ -90,7 +97,7 @@ public class Order
             return existing;
         }
 
-        var item = new OrderItem(product, quantity, note);
+        var item = new OrderItem(product, quantity, note, unitPrice, optionsText);
         _items.Add(item);
         return item;
     }
@@ -341,13 +348,14 @@ public class OrderItem
 {
     private OrderItem() { }
 
-    internal OrderItem(Product product, int quantity, string? note)
+    internal OrderItem(Product product, int quantity, string? note, decimal unitPrice, string? options)
     {
         ProductId = product.Id;
         ProductName = product.Name;
-        UnitPrice = product.Price;
+        UnitPrice = unitPrice;
         Quantity = quantity;
         Note = note;
+        Options = options;
     }
 
     public int Id { get; private set; }
@@ -357,6 +365,9 @@ public class OrderItem
     public decimal UnitPrice { get; private set; }
     public int Quantity { get; private set; }
     public string? Note { get; private set; }
+
+    /// <summary>Seçilen seçeneklerin adları ("Yarım, Ekstra peynir"); sipariş anında kopyalanır.</summary>
+    public string? Options { get; private set; }
     public bool IsCancelled { get; private set; }
     public bool IsComplimentary { get; private set; }
 

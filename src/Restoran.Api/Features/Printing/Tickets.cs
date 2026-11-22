@@ -32,6 +32,8 @@ public static class Tickets
         foreach (var item in added)
         {
             p.Tall().Bold().Wrapped($"{item.KitchenDelta} x {item.ProductName}").Bold(false).Tall(false);
+            if (item.Options is not null)
+                p.Bold().Wrapped($"+ {item.Options}", "   ").Bold(false);
             if (item.Note is not null)
                 p.Bold().Wrapped($">> {item.Note}", "   ").Bold(false);
         }
@@ -43,6 +45,8 @@ public static class Tickets
             foreach (var item in removed)
             {
                 p.Tall().Inverted().Line($" İPTAL {-item.KitchenDelta} x {item.ProductName} ").Inverted(false).Tall(false);
+                if (item.Options is not null)
+                    p.Wrapped($"+ {item.Options}", "   ");
                 if (item.Note is not null)
                     p.Wrapped($"({item.Note})", "   ");
             }
@@ -66,6 +70,8 @@ public static class Tickets
         foreach (var item in order.Items.Where(i => !i.IsCancelled))
         {
             p.Wrapped(item.IsComplimentary ? $"{item.ProductName} (İKRAM)" : item.ProductName);
+            if (item.Options is not null)
+                p.Wrapped(item.Options, "  ");
             p.Columns($"  {item.Quantity} x {Money(item.UnitPrice)}", Money(item.LineTotal));
         }
         p.Separator();

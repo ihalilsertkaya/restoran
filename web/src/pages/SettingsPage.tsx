@@ -16,14 +16,18 @@ import { keys, usePrintSettings, useUsers } from '../api/queries'
 import type { ManagedUser, PrintSettings, UserRole } from '../api/types'
 import { ROLE_LABELS } from '../auth-context'
 import MailSection from './settings/MailSection'
+import NotesSection from './settings/NotesSection'
 import SystemSection from './settings/SystemSection'
 
 export default function SettingsPage() {
   return (
     <Tabs defaultValue="printer" className="mx-auto max-w-2xl gap-4">
-      <TabsList className="grid h-11 w-full grid-cols-4">
+      <TabsList className="grid h-11 w-full grid-cols-5">
         <TabsTrigger value="printer" className="text-base">
           Yazıcı
+        </TabsTrigger>
+        <TabsTrigger value="notes" className="text-sm sm:text-base">
+          Notlar
         </TabsTrigger>
         <TabsTrigger value="mail" className="text-base">
           E-posta
@@ -37,6 +41,9 @@ export default function SettingsPage() {
       </TabsList>
       <TabsContent value="printer">
         <PrinterSection />
+      </TabsContent>
+      <TabsContent value="notes">
+        <NotesSection />
       </TabsContent>
       <TabsContent value="mail">
         <MailSection />

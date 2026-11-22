@@ -254,6 +254,7 @@ function ItemPicker({
               <p className="truncate font-medium">{item.productName}</p>
               <p className="truncate text-xs text-muted-foreground">
                 {formatMoney(item.unitPrice)} × {max}
+                {item.options && ` · ${item.options}`}
                 {item.settledQuantity > 0 && ` · ${item.settledQuantity} adet ödendi`}
                 {item.note && ` · ${item.note}`}
               </p>

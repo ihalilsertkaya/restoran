@@ -9,20 +9,45 @@ namespace Restoran.Api.Features.Menu;
 
 public record CategoryRequest([Required, MaxLength(100)] string Name, int SortOrder = 0);
 
+/// <summary>Seçenek: PriceDelta ürün fiyatına eklenir (eksi olabilir).</summary>
+public record OptionRequest(
+    [Required, MaxLength(60)] string Name,
+    [Range(typeof(decimal), "-100000", "100000", ParseLimitsInInvariantCulture = true)] decimal PriceDelta = 0);
+
+public record OptionGroupRequest(
+    [Required, MaxLength(60)] string Name,
+    bool IsRequired,
+    bool AllowMultiple,
+    List<OptionRequest> Options);
+
+/// <summary>OptionGroups gönderilmezse (null) mevcut seçenekler değişmez; boş liste hepsini siler.</summary>
 public record ProductRequest(
     [Required, MaxLength(100)] string Name,
     [Range(typeof(decimal), "0", "1000000", ParseLimitsInInvariantCulture = true)] decimal Price,
     int CategoryId,
     bool IsAvailable = true,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    List<OptionGroupRequest>? OptionGroups = null);
 
 public record AvailabilityRequest(bool IsAvailable);
 
-public record ProductResponse(int Id, int CategoryId, string Name, decimal Price, bool IsAvailable, int SortOrder, string? ImageUrl)
+public record OptionResponse(int Id, string Name, decimal PriceDelta);
+
+public record OptionGroupResponse(int Id, string Name, bool IsRequired, bool AllowMultiple, IReadOnlyList<OptionResponse> Options);
+
+public record ProductResponse(
+    int Id, int CategoryId, string Name, decimal Price, bool IsAvailable, int SortOrder, string? ImageUrl,
+    IReadOnlyList<OptionGroupResponse> OptionGroups)
 {
     public static ProductResponse From(Product p) => new(
         p.Id, p.CategoryId, p.Name, p.Price, p.IsAvailable, p.SortOrder,
-        p.ImageFile is null ? null : ImageStorage.UrlOf(p.ImageFile));
+        p.ImageFile is null ? null : ImageStorage.UrlOf(p.ImageFile),
+        p.OptionGroups
+            .OrderBy(g => g.SortOrder).ThenBy(g => g.Id)
+            .Select(g => new OptionGroupResponse(
+                g.Id, g.Name, g.IsRequired, g.AllowMultiple,
+                g.Options.OrderBy(o => o.SortOrder).ThenBy(o => o.Id).Select(o => new OptionResponse(o.Id, o.Name, o.PriceDelta)).ToList()))
+            .ToList());
 }
 
 public record CategoryResponse(int Id, string Name, int SortOrder, IReadOnlyList<ProductResponse> Products)
@@ -58,7 +83,8 @@ public static class MenuEndpoints
     {
         var categories = await db.Categories
             .AsNoTracking()
-            .Include(c => c.Products)
+            .Include(c => c.Products).ThenInclude(p => p.OptionGroups).ThenInclude(g => g.Options)
+            .AsSplitQuery()
             .OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
             .ToListAsync(ct);
 
@@ -110,6 +136,7 @@ public static class MenuEndpoints
 
         var product = new Product { Name = request.Name.Trim() };
         Apply(request, product);
+        ApplyOptions(request.OptionGroups, product, db);
         db.Products.Add(product);
         await db.SaveChangesAsync(ct);
 
@@ -118,12 +145,13 @@ public static class MenuEndpoints
 
     private static async Task<Results<NoContent, NotFound>> UpdateProduct(int id, ProductRequest request, AppDbContext db, CancellationToken ct)
     {
-        var product = await db.Products.FindAsync([id], ct);
+        var product = await db.Products.Include(p => p.OptionGroups).ThenInclude(g => g.Options).FirstOrDefaultAsync(p => p.Id == id, ct);
         if (product is null)
             return TypedResults.NotFound();
 
         await EnsureCategoryExistsAsync(db, request.CategoryId, ct);
         Apply(request, product);
+        ApplyOptions(request.OptionGroups, product, db);
         await db.SaveChangesAsync(ct);
 
         return TypedResults.NoContent();
@@ -190,6 +218,44 @@ public static class MenuEndpoints
         product.CategoryId = request.CategoryId;
         product.IsAvailable = request.IsAvailable;
         product.SortOrder = request.SortOrder;
+    }
+
+    /// <summary>
+    /// Seçenek gruplarını isteğe göre yeniler (null: dokunma). Eski seçenekler silinip yenileri yazılır;
+    /// geçmiş siparişler seçenek adını ve fiyat farkını kendi üzerinde tuttuğu için etkilenmez.
+    /// </summary>
+    private static void ApplyOptions(List<OptionGroupRequest>? groups, Product product, AppDbContext db)
+    {
+        if (groups is null)
+            return;
+        if (groups.Count > 10)
+            throw new DomainException("Bir ürüne en fazla 10 seçenek grubu eklenebilir.");
+
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var g in groups)
+        {
+            var groupName = g.Name.Trim();
+            if (!names.Add(groupName))
+                throw new DomainException($"'{groupName}' adında iki grup olamaz.");
+            if (g.Options is not { Count: > 0 })
+                throw new DomainException($"'{groupName}' grubunda en az bir seçenek olmalı.");
+            if (g.Options.Count > 30)
+                throw new DomainException($"'{groupName}' grubunda en fazla 30 seçenek olabilir.");
+            var optionNames = g.Options.Select(o => o.Name.Trim()).ToList();
+            if (optionNames.Distinct(StringComparer.OrdinalIgnoreCase).Count() != optionNames.Count)
+                throw new DomainException($"'{groupName}' grubunda aynı adlı iki seçenek var.");
+        }
+
+        db.RemoveRange(product.OptionGroups.SelectMany(g => g.Options));
+        db.RemoveRange(product.OptionGroups);
+        product.OptionGroups = groups.Select((g, i) => new OptionGroup
+        {
+            Name = g.Name.Trim(),
+            IsRequired = g.IsRequired,
+            AllowMultiple = g.AllowMultiple,
+            SortOrder = i,
+            Options = g.Options.Select((o, j) => new ProductOption { Name = o.Name.Trim(), PriceDelta = o.PriceDelta, SortOrder = j }).ToList(),
+        }).ToList();
     }
 
     private static async Task EnsureCategoryExistsAsync(AppDbContext db, int categoryId, CancellationToken ct)

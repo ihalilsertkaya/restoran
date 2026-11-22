@@ -38,7 +38,7 @@ PostgreSQL'e geçmek gerekirse (pek olası değil): EF Core sayesinde paket + ba
 - [x] Hesap fişi yazdırma (restoran adı, alt not, 80 / 58 mm), ayrı mutfak yazıcısı desteği
 
 ### F2 — Günlük kullanım
-- [ ] Ürün seçenekleri (porsiyon, ekstra) ve sık kullanılan notlar
+- [x] Ürün seçenekleri (porsiyon, ekstra; zorunlu/çoklu grup, fiyat farkı) ve yöneticinin düzenlediği sık kullanılan notlar
 - [x] Ürün bazlı hesap bölme (seçilen ürünleri ayrı ödeme; tutar kalan tutardan oranla hesaplanır, indirimle tutarlı)
 - [ ] Gerçek zamanlı güncelleme (SignalR): bir tabletteki değişiklik diğerlerinde anında görünsün
 - [x] Otomatik yedek (günlük kopya + rclone ile bulut, durum Sistem sayfasında)

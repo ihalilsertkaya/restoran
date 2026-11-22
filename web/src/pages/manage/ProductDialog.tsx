@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Camera, ImageIcon, Trash2, X } from 'lucide-react'
+import { Camera, ImageIcon, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { ConfirmButton } from '@/components/ConfirmButton'
@@ -12,7 +12,7 @@ import { prepareProductImage } from '@/lib/image'
 import { cn } from '@/lib/utils'
 import { api } from '../../api/client'
 import { keys } from '../../api/queries'
-import type { Category, Product } from '../../api/types'
+import type { Category, OptionGroup, Product } from '../../api/types'
 import { parseAmount } from '../../format'
 
 interface Props {
@@ -65,11 +65,20 @@ function ProductForm({
   const [categoryId, setCategoryId] = useState(product?.categoryId ?? initialCategoryId)
   const [isAvailable, setIsAvailable] = useState(product?.isAvailable ?? true)
   const [image, setImage] = useState<ImageChange>({ kind: 'keep' })
+  const [groups, setGroups] = useState<GroupDraft[]>(() => (product?.optionGroups ?? []).map(toDraft))
   const nameRef = useRef<HTMLInputElement>(null)
 
   const save = useMutation({
     mutationFn: async () => {
-      const body = { name, price: parseAmount(price), categoryId, isAvailable, sortOrder: product?.sortOrder ?? 999 }
+      const body = {
+        name,
+        price: parseAmount(price),
+        categoryId,
+        isAvailable,
+        sortOrder: product?.sortOrder ?? 999,
+        // Her kayıtta tam liste gönderilir; boş liste tüm seçenekleri siler.
+        optionGroups: groups.filter((g) => g.name.trim()).map(toRequest),
+      }
       const id = product ? (await api.put(`/products/${product.id}`, body), product.id) : (await api.post<Product>('/products', body)).id
 
       if (image.kind === 'new') {
@@ -160,6 +169,8 @@ function ProductForm({
         </div>
       </div>
 
+      <OptionsEditor groups={groups} onChange={setGroups} />
+
       <label className="flex items-center justify-between rounded-xl border px-4 py-3">
         <span>
           <span className="block font-medium">{isAvailable ? 'Satışta' : 'Tükendi'}</span>
@@ -183,6 +194,151 @@ function ProductForm({
         </Button>
       </div>
     </form>
+  )
+}
+
+/** Form içinde düzenlenen seçenek grubu; fiyat farkı yazı olarak tutulur ("+25", "-60", "12,5"). */
+interface GroupDraft {
+  name: string
+  isRequired: boolean
+  allowMultiple: boolean
+  options: { name: string; delta: string }[]
+}
+
+const toDraft = (g: OptionGroup): GroupDraft => ({
+  name: g.name,
+  isRequired: g.isRequired,
+  allowMultiple: g.allowMultiple,
+  options: g.options.map((o) => ({ name: o.name, delta: o.priceDelta === 0 ? '' : String(o.priceDelta).replace('.', ',') })),
+})
+
+const toRequest = (g: GroupDraft) => ({
+  name: g.name.trim(),
+  isRequired: g.isRequired,
+  allowMultiple: g.allowMultiple,
+  options: g.options.filter((o) => o.name.trim()).map((o) => ({ name: o.name.trim(), priceDelta: parseAmount(o.delta || '0') || 0 })),
+})
+
+/** Hazır şablonlar: en sık kullanılan iki grup tek dokunuşla eklenir. */
+const PRESETS: { label: string; group: GroupDraft }[] = [
+  {
+    label: 'Porsiyon',
+    group: { name: 'Porsiyon', isRequired: true, allowMultiple: false, options: [{ name: 'Tam', delta: '' }, { name: 'Yarım', delta: '' }] },
+  },
+  {
+    label: 'Ekstra',
+    group: { name: 'Ekstra', isRequired: false, allowMultiple: true, options: [{ name: '', delta: '' }] },
+  },
+]
+
+/**
+ * Ürün seçenekleri: gruplar (Porsiyon, Ekstra, Pişirme…) ve içindeki seçenekler.
+ * Fiyat farkı ürün fiyatına eklenir; eksi olabilir (yarım porsiyon −60).
+ */
+function OptionsEditor({ groups, onChange }: { groups: GroupDraft[]; onChange: (groups: GroupDraft[]) => void }) {
+  const update = (index: number, patch: Partial<GroupDraft>) => onChange(groups.map((g, i) => (i === index ? { ...g, ...patch } : g)))
+  const updateOption = (gi: number, oi: number, patch: Partial<GroupDraft['options'][number]>) =>
+    update(gi, { options: groups[gi].options.map((o, i) => (i === oi ? { ...o, ...patch } : o)) })
+
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border p-3">
+      <div>
+        <p className="font-medium">Seçenekler</p>
+        <p className="text-sm text-muted-foreground">Porsiyon, ekstra malzeme, pişirme gibi. Garson ürüne dokununca seçer; fiyat farkı fiyata eklenir.</p>
+      </div>
+
+      {groups.map((group, gi) => (
+        <div key={gi} className="flex flex-col gap-3 rounded-lg bg-muted/50 p-3">
+          <div className="flex items-center gap-2">
+            <Input
+              className="h-11 flex-1 bg-background text-base font-medium"
+              placeholder="Grup adı (ör. Porsiyon)"
+              value={group.name}
+              onChange={(e) => update(gi, { name: e.target.value })}
+              aria-label="Grup adı"
+            />
+            <Button type="button" variant="ghost" size="icon-lg" onClick={() => onChange(groups.filter((_, i) => i !== gi))} aria-label="Grubu sil">
+              <Trash2 className="text-destructive" />
+            </Button>
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="flex items-center justify-between gap-2 rounded-lg bg-background px-3 py-2 text-sm">
+              Zorunlu
+              <Switch checked={group.isRequired} onCheckedChange={(v) => update(gi, { isRequired: v })} />
+            </label>
+            <label className="flex items-center justify-between gap-2 rounded-lg bg-background px-3 py-2 text-sm">
+              Birden fazla seçilebilir
+              <Switch checked={group.allowMultiple} onCheckedChange={(v) => update(gi, { allowMultiple: v })} />
+            </label>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            {group.options.map((option, oi) => (
+              <div key={oi} className="flex items-center gap-2">
+                <Input
+                  className="h-11 flex-1 bg-background text-base"
+                  placeholder="Seçenek (ör. Yarım)"
+                  value={option.name}
+                  onChange={(e) => updateOption(gi, oi, { name: e.target.value })}
+                  aria-label="Seçenek adı"
+                />
+                <div className="relative w-28 shrink-0">
+                  <Input
+                    className="h-11 bg-background pr-7 text-base"
+                    inputMode="decimal"
+                    placeholder="± fiyat"
+                    value={option.delta}
+                    onChange={(e) => updateOption(gi, oi, { delta: e.target.value })}
+                    aria-label="Fiyat farkı"
+                  />
+                  <span className="absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground">₺</span>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-lg"
+                  onClick={() => update(gi, { options: group.options.filter((_, i) => i !== oi) })}
+                  aria-label="Seçeneği sil"
+                >
+                  <X />
+                </Button>
+              </div>
+            ))}
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-10 justify-start self-start px-2"
+              onClick={() => update(gi, { options: [...group.options, { name: '', delta: '' }] })}
+            >
+              <Plus /> Seçenek ekle
+            </Button>
+          </div>
+        </div>
+      ))}
+
+      <div className="flex flex-wrap gap-2">
+        {PRESETS.map((preset) => (
+          <Button
+            key={preset.label}
+            type="button"
+            variant="outline"
+            className="h-10 rounded-full px-4"
+            onClick={() => onChange([...groups, structuredClone(preset.group)])}
+          >
+            <Plus /> {preset.label}
+          </Button>
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          className="h-10 rounded-full px-4"
+          onClick={() => onChange([...groups, { name: '', isRequired: false, allowMultiple: false, options: [{ name: '', delta: '' }] }])}
+        >
+          <Plus /> Başka grup
+        </Button>
+      </div>
+    </div>
   )
 }
 

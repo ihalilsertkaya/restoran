@@ -202,6 +202,7 @@ function BillItem({ order, item, onEditNote }: { order: Order; item: OrderItem; 
               </Badge>
             )}
           </p>
+          {item.options && <p className="mt-0.5 text-sm font-medium">+ {item.options}</p>}
           {item.note && <p className="mt-0.5 text-sm text-occupied-foreground italic">“{item.note}”</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2 text-right font-semibold tabular-nums">

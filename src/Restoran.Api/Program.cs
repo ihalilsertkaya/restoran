@@ -67,6 +67,7 @@ api.MapOrderEndpoints();
 api.MapReportEndpoints();
 api.MapAccountEndpoints();
 api.MapPrintingEndpoints();
+api.MapQuickNoteEndpoints();
 api.MapMailEndpoints();
 api.MapSystemStatusEndpoints();
 api.MapFallback(() => TypedResults.NotFound()).AllowAnonymous();

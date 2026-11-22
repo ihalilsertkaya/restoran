@@ -2,11 +2,8 @@ import { useState } from 'react'
 import { DialogActions, ResponsiveDialog } from '@/components/ResponsiveDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { orderApi, useOrderMutation } from '../../api/queries'
+import { orderApi, useOrderMutation, useQuickNotes } from '../../api/queries'
 import type { Order } from '../../api/types'
-
-/** Sık yazılan notlar; dokununca nota eklenir / çıkarılır. */
-const QUICK_NOTES = ['Acılı', 'Acısız', 'Soğansız', 'Az pişmiş', 'İyi pişmiş', 'Sossuz', 'Buzsuz', 'Ayrı tabakta', 'Paket']
 
 export function NoteDialog({ order, itemId, onClose }: { order: Order; itemId: number | null; onClose: () => void }) {
   const item = order.items.find((i) => i.id === itemId)
@@ -24,6 +21,8 @@ export function NoteDialog({ order, itemId, onClose }: { order: Order; itemId: n
 
 function NoteForm({ orderId, itemId, initial, onDone }: { orderId: number; itemId: number; initial: string; onDone: () => void }) {
   const mutation = useOrderMutation()
+  // Sık kullanılan notlar yöneticinin Ayarlar → Notlar sayfasında düzenlediği listedir.
+  const quickNotes = useQuickNotes().data ?? []
   const [note, setNote] = useState(initial)
   const parts = note.split(',').map((p) => p.trim()).filter(Boolean)
 
@@ -39,7 +38,7 @@ function NoteForm({ orderId, itemId, initial, onDone }: { orderId: number; itemI
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        {QUICK_NOTES.map((quick) => (
+        {quickNotes.map((quick) => (
           <Button
             key={quick}
             variant={parts.includes(quick) ? 'default' : 'outline'}
