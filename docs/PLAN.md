@@ -39,7 +39,7 @@ PostgreSQL'e geçmek gerekirse (pek olası değil): EF Core sayesinde paket + ba
 
 ### F2 — Günlük kullanım
 - [ ] Ürün seçenekleri (porsiyon, ekstra) ve sık kullanılan notlar
-- [ ] Ürün bazlı hesap bölme (seçilen ürünleri ayrı ödeme)
+- [x] Ürün bazlı hesap bölme (seçilen ürünleri ayrı ödeme; tutar kalan tutardan oranla hesaplanır, indirimle tutarlı)
 - [ ] Gerçek zamanlı güncelleme (SignalR): bir tabletteki değişiklik diğerlerinde anında görünsün
 - [x] Otomatik yedek (günlük kopya + rclone ile bulut, durum Sistem sayfasında)
 

@@ -23,6 +23,14 @@ public record AddPaymentRequest(
     PaymentMethod Method,
     int? AccountId = null);
 
+public record PayItemRequest(int ItemId, [Range(1, 100)] int Quantity);
+
+/// <summary>Seçilen ürünlerin hesabını öder; tutarı sunucu hesaplar (bkz. Order.PayItems).</summary>
+public record PayItemsRequest(
+    [MinLength(1)] List<PayItemRequest> Items,
+    PaymentMethod Method,
+    int? AccountId = null);
+
 public record MoveOrderRequest(int TableId);
 
 public static class OrderEndpoints
@@ -40,6 +48,7 @@ public static class OrderEndpoints
         orders.MapPut("/{id:int}/discount", ApplyDiscount);
         orders.MapDelete("/{id:int}/discount", RemoveDiscount);
         orders.MapPost("/{id:int}/payments", AddPayment);
+        orders.MapPost("/{id:int}/payments/items", PayItems);
         orders.MapPost("/{id:int}/close", CloseWithoutPayment);
         orders.MapPost("/{id:int}/move", MoveToTable);
         orders.MapPost("/{id:int}/cancel", CancelOrder);
@@ -123,33 +132,54 @@ public static class OrderEndpoints
     private static async Task<Results<Ok<OrderResponse>, NotFound>> AddPayment(
         int id, AddPaymentRequest request, AppDbContext db, ClaimsPrincipal user, TimeProvider clock, CancellationToken ct)
     {
-        Account? customer = null;
-        if (request.Method == PaymentMethod.Debt)
-        {
-            user.EnsureCashier("Borca yazma");
-            customer = await db.Accounts.FirstOrDefaultAsync(
-                a => a.Id == request.AccountId && a.Kind == AccountKind.Customer && a.IsActive, ct)
-                ?? throw new DomainException("Müşteri bulunamadı.");
-        }
-
+        var customer = await FindDebtCustomerAsync(request.Method, request.AccountId, db, user, ct);
         var now = Now(clock);
         return await UpdateAsync(db, id, o =>
         {
-            o.AddPayment(request.Amount, request.Method, now, customer?.Id, user.Identity?.Name);
-
-            // Borca yazılan tutar müşterinin cari hesabına borç olarak geçer.
-            if (customer is not null)
-                db.AccountEntries.Add(new AccountEntry
-                {
-                    AccountId = customer.Id,
-                    Kind = EntryKind.Charge,
-                    Amount = request.Amount,
-                    OrderId = o.Id,
-                    Description = $"{o.Table?.Name ?? "Paket"} adisyonu #{o.Id}",
-                    Date = now,
-                    CreatedBy = user.Identity?.Name,
-                });
+            var payment = o.AddPayment(request.Amount, request.Method, now, customer?.Id, user.Identity?.Name);
+            ChargeCustomer(db, customer, o, payment.Amount, now, user);
         }, ct);
+    }
+
+    /// <summary>Masada seçilen ürünlerin hesabını ayrı öder ("ürüne göre öde").</summary>
+    private static async Task<Results<Ok<OrderResponse>, NotFound>> PayItems(
+        int id, PayItemsRequest request, AppDbContext db, ClaimsPrincipal user, TimeProvider clock, CancellationToken ct)
+    {
+        var customer = await FindDebtCustomerAsync(request.Method, request.AccountId, db, user, ct);
+        var now = Now(clock);
+        return await UpdateAsync(db, id, o =>
+        {
+            var payment = o.PayItems(request.Items.Select(i => (i.ItemId, i.Quantity)), request.Method, now, customer?.Id, user.Identity?.Name);
+            ChargeCustomer(db, customer, o, payment.Amount, now, user);
+        }, ct);
+    }
+
+    /// <summary>Borca yazma sadece kasa/yönetici içindir; müşteri hesabı bulunur.</summary>
+    private static async Task<Account?> FindDebtCustomerAsync(
+        PaymentMethod method, int? accountId, AppDbContext db, ClaimsPrincipal user, CancellationToken ct)
+    {
+        if (method != PaymentMethod.Debt)
+            return null;
+        user.EnsureCashier("Borca yazma");
+        return await db.Accounts.FirstOrDefaultAsync(a => a.Id == accountId && a.Kind == AccountKind.Customer && a.IsActive, ct)
+            ?? throw new DomainException("Müşteri bulunamadı.");
+    }
+
+    /// <summary>Borca yazılan tutar müşterinin cari hesabına borç olarak geçer.</summary>
+    private static void ChargeCustomer(AppDbContext db, Account? customer, Order order, decimal amount, DateTime now, ClaimsPrincipal user)
+    {
+        if (customer is null)
+            return;
+        db.AccountEntries.Add(new AccountEntry
+        {
+            AccountId = customer.Id,
+            Kind = EntryKind.Charge,
+            Amount = amount,
+            OrderId = order.Id,
+            Description = $"{order.Table?.Name ?? "Paket"} adisyonu #{order.Id}",
+            Date = now,
+            CreatedBy = user.Identity?.Name,
+        });
     }
 
     private static Task<Results<Ok<OrderResponse>, NotFound>> CloseWithoutPayment(

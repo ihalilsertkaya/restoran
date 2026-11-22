@@ -209,4 +209,85 @@ public class OrderTests
 
         Assert.Throws<DomainException>(() => order.Cancel(Now));
     }
+
+    // --- Ürüne göre öde (hesap bölme). Birim testte kalemler kayıtlı değil, hepsinin Id'si 0 olduğundan tek kalemle denenir.
+
+    [Fact]
+    public void Paying_items_one_by_one_collects_equal_shares_and_closes_the_order()
+    {
+        var order = Order.Open(OrderChannel.Takeaway, null, null, Now);
+        var kebap = order.AddItem(Kebap, 3, null);
+
+        var first = order.PayItems([(kebap.Id, 1)], PaymentMethod.Cash, Now);
+        Assert.Equal(380m, first.Amount);
+        Assert.Equal(1, kebap.SettledQuantity);
+        Assert.Equal(OrderStatus.Open, order.Status);
+
+        order.PayItems([(kebap.Id, 1)], PaymentMethod.Card, Now);
+        var last = order.PayItems([(kebap.Id, 1)], PaymentMethod.Cash, Now);
+
+        Assert.Equal(380m, last.Amount);
+        Assert.Equal(OrderStatus.Paid, order.Status);
+        Assert.Equal(0m, order.Remaining);
+    }
+
+    [Fact]
+    public void Item_payment_follows_the_discount_and_never_leaves_a_cent_behind()
+    {
+        var order = Order.Open(OrderChannel.Takeaway, null, null, Now);
+        var item = order.AddItem(new Product { Id = 9, Name = "Çay", Price = 100m }, 3, null);
+        order.ApplyDiscount(DiscountKind.Amount, 10m); // toplam 290
+
+        var a = order.PayItems([(item.Id, 1)], PaymentMethod.Cash, Now).Amount;
+        var b = order.PayItems([(item.Id, 1)], PaymentMethod.Cash, Now).Amount;
+        var c = order.PayItems([(item.Id, 1)], PaymentMethod.Cash, Now).Amount;
+
+        Assert.Equal(96.67m, a);
+        Assert.Equal(96.67m, b);
+        Assert.Equal(96.66m, c); // son pay kuruş farkını kapatır
+        Assert.Equal(290m, a + b + c);
+        Assert.Equal(OrderStatus.Paid, order.Status);
+    }
+
+    [Fact]
+    public void Item_payment_after_a_plain_partial_payment_shares_only_the_remainder()
+    {
+        var order = Order.Open(OrderChannel.Takeaway, null, null, Now);
+        var item = order.AddItem(Kebap, 2, null); // 760
+        order.AddPayment(160m, PaymentMethod.Cash, Now); // kalan 600
+
+        var payment = order.PayItems([(item.Id, 1)], PaymentMethod.Cash, Now);
+
+        Assert.Equal(300m, payment.Amount);
+    }
+
+    [Fact]
+    public void Settled_items_cannot_be_cancelled_reduced_below_paid_or_made_complimentary()
+    {
+        var order = Order.Open(OrderChannel.Takeaway, null, null, Now);
+        var item = order.AddItem(Kebap, 3, null);
+        order.PayItems([(item.Id, 2)], PaymentMethod.Cash, Now); // 3 adetten 2'si ödendi
+
+        Assert.Throws<DomainException>(() => order.CancelItem(item.Id));
+        Assert.Throws<DomainException>(() => order.SetComplimentary(item.Id, true));
+        Assert.Throws<DomainException>(() => order.ChangeItemQuantity(item.Id, -2)); // ödenmiş 2 adedin altına inemez
+
+        order.ChangeItemQuantity(item.Id, -1); // ödenmemiş adedi azaltmak serbest (3 → 2, ikisi de ödenmiş)
+        Assert.Equal(2, item.Quantity);
+        order.ChangeItemQuantity(item.Id, 2); // artırmak da serbest
+        Assert.Equal(4, item.Quantity);
+    }
+
+    [Fact]
+    public void Invalid_item_selections_are_rejected_without_taking_money()
+    {
+        var order = Order.Open(OrderChannel.Takeaway, null, null, Now);
+        var item = order.AddItem(Kebap, 2, null);
+
+        Assert.Throws<DomainException>(() => order.PayItems([], PaymentMethod.Cash, Now));
+        Assert.Throws<DomainException>(() => order.PayItems([(item.Id, 3)], PaymentMethod.Cash, Now));
+        Assert.Throws<DomainException>(() => order.PayItems([(item.Id, 1)], PaymentMethod.Debt, Now)); // müşteri yok
+        Assert.Empty(order.Payments);
+        Assert.Equal(0, item.SettledQuantity);
+    }
 }

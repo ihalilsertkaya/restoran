@@ -13,7 +13,9 @@ public record OrderItemResponse(
     bool IsCancelled,
     bool IsComplimentary,
     /// <summary>Mutfağa bildirilmemiş fark: artı yeni, eksi iptal.</summary>
-    int KitchenDelta);
+    int KitchenDelta,
+    /// <summary>"Ürüne göre öde" ile ayrı ödenmiş adet.</summary>
+    int SettledQuantity);
 
 public record PaymentResponse(int Id, decimal Amount, PaymentMethod Method, DateTime PaidAt, string? TakenBy);
 
@@ -48,7 +50,7 @@ public record OrderResponse(
         o.Items
             .Select(i => new OrderItemResponse(
                 i.Id, i.ProductId, i.ProductName, i.UnitPrice, i.Quantity, i.LineTotal, i.Note,
-                i.IsCancelled, i.IsComplimentary, i.KitchenDelta))
+                i.IsCancelled, i.IsComplimentary, i.KitchenDelta, i.SettledQuantity))
             .ToList(),
         o.Payments.Select(p => new PaymentResponse(p.Id, p.Amount, p.Method, p.PaidAt, p.TakenBy)).ToList());
 }

@@ -222,6 +222,9 @@ namespace Restoran.Api.Data.Migrations
                     b.Property<int>("SentQuantity")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("SettledQuantity")
+                        .HasColumnType("INTEGER");
+
                     b.Property<decimal>("UnitPrice")
                         .HasPrecision(10, 2)
                         .HasColumnType("TEXT");

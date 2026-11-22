@@ -48,6 +48,8 @@ export interface OrderItem {
   isComplimentary: boolean
   /** Mutfağa bildirilmemiş fark: artı yeni, eksi iptal. */
   kitchenDelta: number
+  /** "Ürüne göre öde" ile ayrı ödenmiş adet. */
+  settledQuantity: number
 }
 
 export interface Payment {

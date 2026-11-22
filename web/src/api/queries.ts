@@ -92,6 +92,9 @@ export const orderApi = {
   removeDiscount: (id: number) => api.delete<Order>(`/orders/${id}/discount`),
   pay: (id: number, amount: number, method: PaymentMethod, accountId?: number) =>
     api.post<Order>(`/orders/${id}/payments`, { amount, method, accountId }),
+  /** Seçilen ürünlerin hesabını ayrı öder; tutarı sunucu hesaplar. */
+  payItems: (id: number, items: { itemId: number; quantity: number }[], method: PaymentMethod, accountId?: number) =>
+    api.post<Order>(`/orders/${id}/payments/items`, { items, method, accountId }),
   close: (id: number) => api.post<Order>(`/orders/${id}/close`),
   move: (id: number, tableId: number) => api.post<Order>(`/orders/${id}/move`, { tableId }),
   cancel: (id: number) => api.post<Order>(`/orders/${id}/cancel`),

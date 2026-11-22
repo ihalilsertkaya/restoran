@@ -103,6 +103,8 @@ public class Order
         var previous = item.Quantity;
         if (previous + change < 1)
             throw new DomainException("Adet en az 1 olmalıdır. Ürünü kaldırmak için iptal edin.");
+        if (previous + change < item.SettledQuantity)
+            throw new DomainException($"{item.ProductName}: {item.SettledQuantity} adedi ödenmiş, daha aza düşürülemez.");
 
         ChangeKeepingPaidAmount(() => item.ChangeQuantity(previous + change), () => item.ChangeQuantity(previous));
     }
@@ -114,9 +116,13 @@ public class Order
     public void RemoveOneOf(int productId)
     {
         EnsureOpen();
-        var item = _items.LastOrDefault(i => i.ProductId == productId && !i.IsCancelled && !i.IsComplimentary)
-            ?? _items.LastOrDefault(i => i.ProductId == productId && !i.IsCancelled)
-            ?? throw new DomainException("Bu ürün adisyonda yok.");
+        var candidates = _items.Where(i => i.ProductId == productId && !i.IsCancelled).ToList();
+        if (candidates.Count == 0)
+            throw new DomainException("Bu ürün adisyonda yok.");
+        // Ödenmiş adetler çıkarılamaz: önce henüz ödenmemiş bir satır aranır.
+        var item = candidates.LastOrDefault(i => !i.IsComplimentary && i.UnsettledQuantity > 0)
+            ?? candidates.LastOrDefault(i => i.UnsettledQuantity > 0)
+            ?? throw new DomainException("Bu ürünün tamamı ödenmiş, çıkarılamaz.");
 
         if (item.Quantity > 1)
             ChangeItemQuantity(item.Id, -1);
@@ -134,6 +140,8 @@ public class Order
     {
         EnsureOpen();
         var item = FindActiveItem(itemId);
+        if (item.SettledQuantity > 0)
+            throw new DomainException($"{item.ProductName}: ödenmiş ürün iptal edilemez.");
         ChangeKeepingPaidAmount(item.Cancel, item.Restore);
     }
 
@@ -141,6 +149,8 @@ public class Order
     {
         EnsureOpen();
         var item = FindActiveItem(itemId);
+        if (item.SettledQuantity > 0)
+            throw new DomainException($"{item.ProductName}: ödenmiş ürünün ikram durumu değiştirilemez.");
         var previous = item.IsComplimentary;
         ChangeKeepingPaidAmount(() => item.SetComplimentary(isComplimentary), () => item.SetComplimentary(previous));
     }
@@ -200,6 +210,56 @@ public class Order
             MarkPaid(now);
 
         return payment;
+    }
+
+    /// <summary>
+    /// Seçilen ürünlerin (kalem + adet) hesabını ayrı öder. Tutar sunucuda hesaplanır: kalan tutar,
+    /// henüz ödenmemiş ürünlerin değerine oranla paylaştırılır; böylece indirim ve önceden alınmış kısmi
+    /// ödemelerle tutarlı kalır. Son ürünler seçilince tutarın tamamı (kuruş farkı kalmadan) alınır.
+    /// </summary>
+    public Payment PayItems(IEnumerable<(int ItemId, int Quantity)> selection, PaymentMethod method, DateTime now,
+        int? accountId = null, string? takenBy = null)
+    {
+        EnsureOpen();
+        var wanted = selection
+            .GroupBy(s => s.ItemId)
+            .Select(g => (Item: FindActiveItem(g.Key), Quantity: g.Sum(x => x.Quantity)))
+            .ToList();
+        if (wanted.Count == 0)
+            throw new DomainException("Ödenecek ürün seçilmedi.");
+
+        foreach (var (item, quantity) in wanted)
+        {
+            if (quantity < 1)
+                throw new DomainException("Adet en az 1 olmalıdır.");
+            if (item.IsComplimentary)
+                throw new DomainException($"{item.ProductName} ikram, ödenmez.");
+            if (quantity > item.UnsettledQuantity)
+                throw new DomainException($"{item.ProductName}: ödenmemiş {item.UnsettledQuantity} adet var, {quantity} seçilemez.");
+        }
+
+        var amount = AmountForItems(wanted.Select(w => (w.Item.Id, w.Quantity)));
+        var payment = AddPayment(amount, method, now, accountId, takenBy);
+        foreach (var (item, quantity) in wanted)
+            item.Settle(quantity);
+        return payment;
+    }
+
+    /// <summary>Seçilen ürünler için alınacak tutar (arayüzdeki önizleme de aynı kuralı kullanır).</summary>
+    public decimal AmountForItems(IEnumerable<(int ItemId, int Quantity)> selection)
+    {
+        var unsettledValue = _items.Where(i => !i.IsCancelled && !i.IsComplimentary).Sum(i => i.UnitPrice * i.UnsettledQuantity);
+        if (unsettledValue <= 0 || Remaining <= 0)
+            throw new DomainException("Bu adisyonda ödenecek ürün yok.");
+
+        var selectedValue = selection.Sum(s => FindActiveItem(s.ItemId).UnitPrice * s.Quantity);
+        if (selectedValue >= unsettledValue)
+            return Remaining;
+
+        var amount = Math.Min(Remaining, Math.Round(Remaining * selectedValue / unsettledValue, 2, MidpointRounding.AwayFromZero));
+        if (amount <= 0)
+            throw new DomainException("Seçilen ürünlerin tutarı sıfır.");
+        return amount;
     }
 
     /// <summary>Tamamı ikram edilmiş ya da %100 indirimli adisyonu ödemesiz kapatır.</summary>
@@ -303,6 +363,12 @@ public class OrderItem
     /// <summary>Mutfağa fişle bildirilmiş adet.</summary>
     public int SentQuantity { get; private set; }
 
+    /// <summary>"Ürüne göre öde" ile hesabı ayrı ödenmiş adet.</summary>
+    public int SettledQuantity { get; private set; }
+
+    /// <summary>Henüz ödenmemiş adet (iptal ve ikram dahil değil değerlendirilir, çağıran süzer).</summary>
+    public int UnsettledQuantity => IsCancelled ? 0 : Quantity - SettledQuantity;
+
     /// <summary>Mutfağa henüz bildirilmemiş fark: artı ise yeni ürün, eksi ise iptal.</summary>
     public int KitchenDelta => (IsCancelled ? 0 : Quantity) - SentQuantity;
 
@@ -310,6 +376,7 @@ public class OrderItem
     public decimal LineTotal => IsCancelled || IsComplimentary ? 0 : UnitPrice * Quantity;
 
     internal void ChangeQuantity(int quantity) => Quantity = quantity;
+    internal void Settle(int quantity) => SettledQuantity += quantity;
     internal void Cancel() => IsCancelled = true;
     internal void Restore() => IsCancelled = false;
     internal void SetComplimentary(bool value) => IsComplimentary = value;

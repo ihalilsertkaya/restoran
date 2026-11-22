@@ -196,6 +196,11 @@ function BillItem({ order, item, onEditNote }: { order: Order; item: OrderItem; 
               <Badge className="h-5 bg-occupied text-occupied-foreground">+{item.kitchenDelta} mutfağa gidecek</Badge>
             )}
             {item.kitchenDelta < 0 && <Badge variant="destructive" className="h-5">Mutfağa iptal bildirilecek</Badge>}
+            {item.settledQuantity > 0 && (
+              <Badge className="h-5 bg-success text-white">
+                {item.settledQuantity === item.quantity ? 'Ödendi' : `${item.settledQuantity} adet ödendi`}
+              </Badge>
+            )}
           </p>
           {item.note && <p className="mt-0.5 text-sm text-occupied-foreground italic">“{item.note}”</p>}
         </div>
@@ -214,7 +219,7 @@ function BillItem({ order, item, onEditNote }: { order: Order; item: OrderItem; 
       {editable && (
         <div className="mt-2 flex items-center gap-1">
           <div className="mr-auto flex items-center rounded-lg border">
-            <Button variant="ghost" size="icon-lg" onClick={() => change({ quantityChange: -1 })} disabled={item.quantity <= 1} aria-label="Azalt">
+            <Button variant="ghost" size="icon-lg" onClick={() => change({ quantityChange: -1 })} disabled={item.quantity <= Math.max(1, item.settledQuantity)} aria-label="Azalt">
               <Minus />
             </Button>
             <span className="w-7 text-center font-bold tabular-nums">{item.quantity}</span>
@@ -229,6 +234,7 @@ function BillItem({ order, item, onEditNote }: { order: Order; item: OrderItem; 
             <Button
               variant="ghost"
               size="icon-lg"
+              disabled={item.settledQuantity > 0}
               className={cn(item.isComplimentary && 'bg-gift/10 text-gift')}
               onClick={() => change({ isComplimentary: !item.isComplimentary })}
               aria-label={item.isComplimentary ? 'İkramı geri al' : 'İkram et'}
@@ -239,6 +245,7 @@ function BillItem({ order, item, onEditNote }: { order: Order; item: OrderItem; 
           <ConfirmButton
             variant="ghost"
             size="icon-lg"
+            disabled={item.settledQuantity > 0}
             className="data-[variant=destructive]:w-auto data-[variant=destructive]:px-3"
             confirmLabel="İptal?"
             onConfirm={() => mutation.mutate(() => orderApi.cancelItem(order.id, item.id))}
