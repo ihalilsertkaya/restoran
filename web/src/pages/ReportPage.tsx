@@ -52,6 +52,7 @@ export default function ReportPage() {
             <Stat label="Kredi kartı" value={formatMoney(report.data.cardTotal)} />
             <Stat label="IBAN" value={formatMoney(report.data.ibanTotal)} />
             <Stat label="Veresiye (borca yazılan)" value={formatMoney(report.data.debtTotal)} />
+            {report.data.onlineTotal > 0 && <Stat label="Online (Trendyol, önceden ödenmiş)" value={formatMoney(report.data.onlineTotal)} />}
             <Stat label="Kapanan adisyon" value={String(report.data.paidOrderCount)} />
             <Stat label="İndirim" value={formatMoney(report.data.discountTotal)} />
             <Stat label="İkram" value={formatMoney(report.data.complimentaryTotal)} />

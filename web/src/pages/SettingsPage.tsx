@@ -18,16 +18,20 @@ import { ROLE_LABELS } from '../auth-context'
 import MailSection from './settings/MailSection'
 import NotesSection from './settings/NotesSection'
 import SystemSection from './settings/SystemSection'
+import TrendyolSection from './settings/TrendyolSection'
 
 export default function SettingsPage() {
   return (
     <Tabs defaultValue="printer" className="mx-auto max-w-2xl gap-4">
-      <TabsList className="grid h-11 w-full grid-cols-5">
+      <TabsList className="grid h-11 w-full grid-cols-6">
         <TabsTrigger value="printer" className="text-base">
           Yazıcı
         </TabsTrigger>
         <TabsTrigger value="notes" className="text-sm sm:text-base">
           Notlar
+        </TabsTrigger>
+        <TabsTrigger value="trendyol" className="text-sm sm:text-base">
+          Trendyol
         </TabsTrigger>
         <TabsTrigger value="mail" className="text-base">
           E-posta
@@ -44,6 +48,9 @@ export default function SettingsPage() {
       </TabsContent>
       <TabsContent value="notes">
         <NotesSection />
+      </TabsContent>
+      <TabsContent value="trendyol">
+        <TrendyolSection />
       </TabsContent>
       <TabsContent value="mail">
         <MailSection />

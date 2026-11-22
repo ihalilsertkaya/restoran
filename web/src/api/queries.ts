@@ -6,9 +6,18 @@ import type {
   AccountKind,
   AccountSummary,
   Category,
+  Claim,
   DailyReport,
   DiscountKind,
   MailSettings,
+  Reason,
+  RemoteList,
+  Review,
+  TrendyolMenu,
+  TrendyolOrder,
+  TrendyolSettings,
+  TrendyolStatus,
+  TrendyolStore,
   ManagedUser,
   Order,
   OrderChannel,
@@ -36,6 +45,8 @@ export const keys = {
   printer: ['settings', 'printer'] as const,
   mail: ['settings', 'mail'] as const,
   quickNotes: ['settings', 'quick-notes'] as const,
+  trendyol: ['trendyol'] as const,
+  trendyolSettings: ['settings', 'trendyol'] as const,
   systemStatus: ['system', 'status'] as const,
 }
 
@@ -79,6 +90,31 @@ export const useQuickNotes = () =>
 
 export const useMailSettings = () =>
   useQuery({ queryKey: keys.mail, queryFn: () => api.get<MailSettings>('/settings/mail') })
+
+/** Trendyol: bağlantı durumu ve bekleyen sipariş sayısı (uyarı sesi ve menü rozeti için sık yenilenir). */
+export const useTrendyolStatus = (enabled = true) =>
+  useQuery({ queryKey: [...keys.trendyol, 'status'], queryFn: () => api.get<TrendyolStatus>('/trendyol/status'), refetchInterval: 8000, enabled })
+
+export const useTrendyolOrders = () =>
+  useQuery({ queryKey: [...keys.trendyol, 'orders'], queryFn: () => api.get<TrendyolOrder[]>('/trendyol/orders'), refetchInterval: 5000 })
+
+export const useTrendyolSettings = () =>
+  useQuery({ queryKey: keys.trendyolSettings, queryFn: () => api.get<TrendyolSettings>('/settings/trendyol') })
+
+export const useTrendyolRestaurant = () =>
+  useQuery({ queryKey: [...keys.trendyol, 'restaurant'], queryFn: () => api.get<TrendyolStore>('/trendyol/restaurant'), retry: false })
+
+export const useTrendyolMenu = () =>
+  useQuery({ queryKey: [...keys.trendyol, 'menu'], queryFn: () => api.get<TrendyolMenu>('/trendyol/menu'), retry: false })
+
+export const useTrendyolClaims = () =>
+  useQuery({ queryKey: [...keys.trendyol, 'claims'], queryFn: () => api.get<RemoteList<Claim>>('/trendyol/claims'), refetchInterval: 60_000, retry: false })
+
+export const useTrendyolReviews = () =>
+  useQuery({ queryKey: [...keys.trendyol, 'reviews'], queryFn: () => api.get<RemoteList<Review>>('/trendyol/reviews'), retry: false })
+
+export const useReasons = (kind: 'reject-reasons' | 'claim-reject-reasons') =>
+  useQuery({ queryKey: [...keys.trendyol, kind], queryFn: () => api.get<Reason[]>(`/trendyol/${kind}`), staleTime: Infinity })
 
 /** Her açılışta yeniden kontrol eder; eski sonucu göstermesin. */
 export const useSystemStatus = () =>

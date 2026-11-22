@@ -7,6 +7,7 @@ using Restoran.Api.Common;
 using Restoran.Api.Data;
 using Restoran.Api.Features.Printing;
 using Restoran.Api.Features.Reporting;
+using Restoran.Api.Features.Trendyol;
 
 namespace Restoran.Api.Features.System;
 
@@ -42,6 +43,7 @@ public static class SystemStatusEndpoints
         if (print.KitchenHost is not null)
             checks.Add(await Printer("kitchen", "Mutfak yazıcısı", print.Kitchen, ct));
         checks.Add(await Mail(db, mail, ct));
+        checks.Add(await TrendyolCheck(db, clock, ct));
         checks.Add(Backup(configuration["Backup:Dir"]));
         checks.Add(CloudBackup(configuration["Backup:Dir"], clock));
 
@@ -149,6 +151,30 @@ public static class SystemStatusEndpoints
             ReportKind.Weekly => "haftalık",
             _ => "aylık",
         };
+    }
+
+    /// <summary>Trendyol: kapalıysa uyarı (zorunlu değil); açıksa son başarılı eşitleme 3 dakikadan eskiyse veya hata varsa ✘.</summary>
+    private static async Task<StatusCheck> TrendyolCheck(AppDbContext db, TimeProvider clock, CancellationToken ct)
+    {
+        const string id = "trendyol", title = "Trendyol Yemek";
+        var cfg = await TrendyolSettings.LoadAsync(db, ct);
+        if (!cfg.Enabled)
+            return new(id, title, CheckState.Warning, "Kapalı (Ayarlar → Trendyol).");
+        if (!cfg.IsConfigured)
+            return new(id, title, CheckState.Error, "Açık ama API bilgileri eksik (Ayarlar → Trendyol).");
+
+        var error = await SettingsStore.GetAsync(db, TrendyolWorker.LastErrorKey, ct);
+        if (error is not null)
+            return new(id, title, CheckState.Error, $"Siparişler çekilemiyor: {error.Split('|', 2).Last()}");
+
+        var lastOk = await SettingsStore.GetAsync(db, TrendyolWorker.LastOkKey, ct);
+        if (!DateTimeOffset.TryParse(lastOk, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var when))
+            return new(id, title, CheckState.Warning, "Henüz sipariş çekilmedi (birkaç saniye sürebilir).");
+        var age = clock.GetUtcNow() - when;
+        var detail = $"Son kontrol: {LocalTime.FromUtc(when.UtcDateTime):HH:mm:ss}" + (cfg.UseStage ? " · TEST ortamı" : "");
+        return age > TimeSpan.FromMinutes(3)
+            ? new(id, title, CheckState.Error, $"{detail}. Siparişler {(int)age.TotalMinutes} dakikadır çekilemiyor.")
+            : new(id, title, CheckState.Ok, detail);
     }
 
     private static StatusCheck Backup(string? directory)

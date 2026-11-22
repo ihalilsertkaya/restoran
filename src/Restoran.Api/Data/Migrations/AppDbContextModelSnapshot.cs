@@ -142,6 +142,106 @@ namespace Restoran.Api.Data.Migrations
                     b.ToTable("Tables", (string)null);
                 });
 
+            modelBuilder.Entity("Restoran.Api.Domain.ExternalOrder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("AcceptedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CustomerName")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CustomerNote")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CustomerPhone")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("ExternalTotal")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsOwnCourier")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsPrepaid")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsStorePickup")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ItemIdsJson")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OrderCode")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("OrderNumber")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PackageId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("PartialCancel")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("PaymentDetail")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PaymentType")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("PreparationMinutes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("RawJson")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique();
+
+                    b.HasIndex("Source", "PackageId")
+                        .IsUnique();
+
+                    b.ToTable("ExternalOrders");
+                });
+
             modelBuilder.Entity("Restoran.Api.Domain.OptionGroup", b =>
                 {
                     b.Property<int>("Id")
@@ -388,6 +488,30 @@ namespace Restoran.Api.Data.Migrations
                     b.ToTable("Settings");
                 });
 
+            modelBuilder.Entity("Restoran.Api.Domain.TrendyolProductMap", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TrendyolName")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("TrendyolProductId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId")
+                        .IsUnique();
+
+                    b.ToTable("TrendyolProductMaps");
+                });
+
             modelBuilder.Entity("Restoran.Api.Domain.User", b =>
                 {
                     b.Property<int>("Id")
@@ -425,6 +549,15 @@ namespace Restoran.Api.Data.Migrations
                         .WithMany("Entries")
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Restoran.Api.Domain.ExternalOrder", b =>
+                {
+                    b.HasOne("Restoran.Api.Domain.Order", null)
+                        .WithOne("External")
+                        .HasForeignKey("Restoran.Api.Domain.ExternalOrder", "OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
@@ -495,6 +628,15 @@ namespace Restoran.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Restoran.Api.Domain.TrendyolProductMap", b =>
+                {
+                    b.HasOne("Restoran.Api.Domain.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Restoran.Api.Domain.Account", b =>
                 {
                     b.Navigation("Entries");
@@ -512,6 +654,8 @@ namespace Restoran.Api.Data.Migrations
 
             modelBuilder.Entity("Restoran.Api.Domain.Order", b =>
                 {
+                    b.Navigation("External");
+
                     b.Navigation("Items");
 
                     b.Navigation("Payments");

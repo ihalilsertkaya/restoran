@@ -44,11 +44,15 @@ PostgreSQL'e geçmek gerekirse (pek olası değil): EF Core sayesinde paket + ba
 - [x] Otomatik yedek (günlük kopya + rclone ile bulut, durum Sistem sayfasında)
 
 ### F3 — Trendyol Yemek entegrasyonu
-- [ ] Trendyol satıcı API bilgileri (supplierId, API key/secret) restorandan alınır
-- [ ] Arka plan servisi yeni siparişleri belirli aralıklarla çeker → `Channel = Trendyol` sipariş açılır, mutfağa fiş düşer
-- [ ] Sipariş durumunu geri bildirme (kabul / hazırlanıyor / yola çıktı)
-- [ ] Trendyol ürünleri ile menü ürünlerinin eşleştirilmesi
-- [ ] Rapor ayrımı: salon / paket / Trendyol
+- [x] API bilgileri (satıcı no, API key/secret) Ayarlar → Trendyol'da; bağlantı denemesi ve restoran seçimi
+- [x] Arka plan servisi siparişleri sorgular (webhook yok, dışarıdan erişim gerekmez) → `Channel = Trendyol` adisyon, mutfağa fiş
+- [x] Sipariş durumları: kabul, hazır, yola çıktı, teslim (kendi kurye), reddet/iptal; platformdaki iptaller; otomatik kabul
+- [x] Restoran: açık/kapalı, teslimat süresi, çalışma saatleri
+- [x] Trendyol ürünleri ile menü ürünlerinin eşleştirilmesi; tükendi ve fiyat senkronu
+- [x] İade (listele, kabul, nedenle reddet) ve yorum (listele, cevapla)
+- [x] Rapor ayrımı: online (Trendyol) ödemeler ayrı satır
+- [ ] Gerçek Trendyol hesabıyla (test ortamı sonra canlı) deneme; alan adları dokümana göre yazıldı, sahte sunucuyla doğrulandı
+- [ ] Rapor ayrımı: salon / paket / Trendyol satış adetleri (kanal bazlı özet)
 
 ### Sonra (ihtiyaç olursa)
 - Stok / reçete, cari (veresiye) hesap, QR menü, mutfak ekranı

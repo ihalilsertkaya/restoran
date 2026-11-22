@@ -25,6 +25,8 @@ public static class Tickets
         var p = new EscPos(width);
         p.Center().Big().Bold().Line(Title(order)).Big(false).Bold(false);
         p.Line($"#{order.Id} · {localNow:HH:mm}{(waiter is null ? "" : $" · {waiter}")}");
+        if (order.External is { } external)
+            p.Bold().Line($"{external.Source} sipariş {external.OrderCode ?? external.OrderNumber}").Bold(false);
         if (order.Note is not null)
             p.Bold().Wrapped($"Sipariş notu: {order.Note}").Bold(false);
         p.Left().Separator('=');
@@ -123,6 +125,7 @@ public static class Tickets
         PaymentMethod.Cash => "Nakit",
         PaymentMethod.Card => "Kredi kartı",
         PaymentMethod.Iban => "IBAN",
+        PaymentMethod.Online => "Online (ödenmiş)",
         _ => "Veresiye",
     };
 }

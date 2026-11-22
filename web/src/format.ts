@@ -6,6 +6,7 @@ export const METHOD_LABELS: Record<PaymentMethod, string> = {
   Card: 'Kredi kartı',
   Iban: 'IBAN',
   Debt: 'Veresiye',
+  Online: 'Online (Trendyol)',
 }
 
 const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' })

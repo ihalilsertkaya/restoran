@@ -46,6 +46,8 @@ public static class ReportEmail
         Row(html, "Nakit", Money(report.CashTotal));
         Row(html, "Kart", Money(report.CardTotal));
         Row(html, "IBAN", Money(report.IbanTotal));
+        if (report.OnlineTotal > 0)
+            Row(html, "Online (Trendyol, önceden ödenmiş)", Money(report.OnlineTotal));
         Row(html, "Borca yazılan (veresiye)", Money(report.DebtTotal));
         Row(html, "Eski borç tahsilatı", Money(report.CustomerCollections));
         Row(html, "Tedarikçi ödemesi", Money(report.SupplierPayments));

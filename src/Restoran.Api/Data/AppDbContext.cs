@@ -16,6 +16,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<AccountEntry> AccountEntries => Set<AccountEntry>();
     public DbSet<Setting> Settings => Set<Setting>();
+    public DbSet<ExternalOrder> ExternalOrders => Set<ExternalOrder>();
+    public DbSet<TrendyolProductMap> TrendyolProductMaps => Set<TrendyolProductMap>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
@@ -57,6 +59,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             // Bir masada aynı anda tek açık adisyon olabilir (iki tablet aynı anda açmaya çalışırsa da).
             e.HasIndex(o => o.TableId).IsUnique().HasFilter($"\"Status\" = '{nameof(OrderStatus.Open)}'");
             e.HasIndex(o => o.ClosedAt);
+            e.HasOne(o => o.External).WithOne().HasForeignKey<ExternalOrder>(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<ExternalOrder>(e => e.HasIndex(x => new { x.Source, x.PackageId }).IsUnique());
+        model.Entity<TrendyolProductMap>(e =>
+        {
+            e.HasIndex(m => m.ProductId).IsUnique();
+            e.HasOne<Product>().WithMany().HasForeignKey(m => m.ProductId).OnDelete(DeleteBehavior.Cascade);
         });
 
         model.Entity<Product>(e =>

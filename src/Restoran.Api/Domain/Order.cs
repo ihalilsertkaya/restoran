@@ -4,8 +4,8 @@ public enum OrderChannel { DineIn, Takeaway, Trendyol }
 
 public enum OrderStatus { Open, Paid, Cancelled }
 
-/// <summary>Debt: borca yaz (veresiye) — tutar müşterinin cari hesabına geçer.</summary>
-public enum PaymentMethod { Cash, Card, Iban, Debt }
+/// <summary>Debt: borca yaz (veresiye) — tutar müşterinin cari hesabına geçer. Online: platformda (Trendyol) önceden ödenmiş.</summary>
+public enum PaymentMethod { Cash, Card, Iban, Debt, Online }
 
 public enum DiscountKind { Percent, Amount }
 
@@ -32,6 +32,9 @@ public class Order
     /// <summary>Yüzde indirim ürün eklendikçe yeniden hesaplanır; tutar indirimi sabittir.</summary>
     public DiscountKind? DiscountKind { get; private set; }
     public decimal DiscountValue { get; private set; }
+
+    /// <summary>Trendyol gibi dış platformdan geldiyse platform bilgileri.</summary>
+    public ExternalOrder? External { get; private set; }
 
     public IReadOnlyList<OrderItem> Items => _items;
     public IReadOnlyList<Payment> Payments => _payments;
@@ -68,6 +71,34 @@ public class Order
             throw new DomainException("Sadece masa siparişine masa atanabilir.");
 
         return new Order { Channel = channel, TableId = tableId, Note = note, OpenedAt = now };
+    }
+
+    /// <summary>Dış platform siparişi: platform bilgisi eklenir.</summary>
+    public void AttachExternal(ExternalOrder external) => External = external;
+
+    /// <summary>
+    /// Dış platformdan gelen satırı olduğu gibi ekler (ürün adı ve fiyatı platformdan; menüdeki ürünle eşleşmişse ProductId dolar).
+    /// Aynı ad, seçenek, not ve fiyat varsa adet artırılır.
+    /// </summary>
+    public OrderItem AddExternalItem(string name, int quantity, decimal unitPrice, string? options, string? note, int? productId)
+    {
+        EnsureOpen();
+        if (quantity < 1)
+            throw new DomainException("Adet en az 1 olmalıdır.");
+
+        note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        options = string.IsNullOrWhiteSpace(options) ? null : options.Trim();
+        var existing = _items.FirstOrDefault(i =>
+            i.ProductName == name && i.Options == options && i.Note == note && i.UnitPrice == unitPrice && !i.IsCancelled);
+        if (existing is not null)
+        {
+            existing.ChangeQuantity(existing.Quantity + quantity);
+            return existing;
+        }
+
+        var item = new OrderItem(name, quantity, unitPrice, options, note, productId);
+        _items.Add(item);
+        return item;
     }
 
     /// <summary>
@@ -347,6 +378,16 @@ public class Order
 public class OrderItem
 {
     private OrderItem() { }
+
+    internal OrderItem(string name, int quantity, decimal unitPrice, string? options, string? note, int? productId)
+    {
+        ProductId = productId;
+        ProductName = name;
+        UnitPrice = unitPrice;
+        Quantity = quantity;
+        Options = options;
+        Note = note;
+    }
 
     internal OrderItem(Product product, int quantity, string? note, decimal unitPrice, string? options)
     {

@@ -33,6 +33,7 @@ Aylık abonelik yok, internet kesilince restoran durmaz, tüm veri sizin bilgisa
 | **Finans** | Müşteri (veresiye) ve tedarikçi cari hesapları: borç, tahsilat, alım, ödeme, bakiye |
 | **Raporlar** | Gün sonu raporu (nakit/kart/IBAN, kasadaki nakit, en çok satanlar) ve **e-postayla otomatik günlük / haftalık / aylık rapor** (önceki dönemle karşılaştırmalı) |
 | **Kullanıcılar** | PIN ile giriş, üç rol (Garson / Kasa / Yönetici). Yetkiler sunucuda da denetlenir, arayüzde sadece gizlenmez |
+| **Trendyol Yemek** | Siparişler **otomatik çekilir**, yeni sipariş sesli uyarıyla düşer; **kabul / hazır / yola çıktı / teslim / iptal** (kısmi iptal dahil) Trendyol'a bildirilir, kabulde mutfak fişi basılır. Restoranı açıp kapatma, teslimat süresi ve çalışma saatleri, menü ürünlerini eşleme ("tükendi" ve fiyat Trendyol'a gider), iade onay/ret ve yorum cevaplama. Siparişleri biz sorguladığımız için bilgisayara **dışarıdan erişim gerekmez** |
 | **Çoklu cihaz** | Aynı Wi‑Fi'daki tüm telefon, tablet ve bilgisayarlar aynı anda kullanabilir; değişiklikler birkaç saniyede diğer cihazlara yansır |
 | **Kolay işletme** | Tek komutla kurulum, **Sistem** sayfasında ✔ / ✘ ön kontrol, her gece otomatik yedek, geri dönüşlü güncelleme |
 
@@ -136,6 +137,19 @@ Veritabanına ve görsellere dokunulmaz; veritabanı şeması uygulama açılır
 **Durum kontrolü:** uygulamada **Ayarlar → Sistem** sayfası veritabanı, disk, saat dilimi, yazıcılar, e-posta ve yedeği ✔ / ! / ✘ olarak gösterir.
 Servis günlüğü: `journalctl -u restoran -e`.
 
+## Trendyol Yemek (Uber Eats Trendyol Go)
+
+**Ayarlar → Trendyol** bölümüne satıcı numarası, API anahtarı ve gizli anahtarı girin (Trendyol satıcı panelinde mağaza adınız → *Hesap Bilgilerim → Entegrasyon Bilgileri*), **Bağlantıyı dene** ile restoranı seçin ve açın.
+
+- Sistem, siparişleri Trendyol'dan düzenli aralıkla **kendisi sorgular**; bilgisayarın internetten erişilebilir olması, sabit IP veya port açılması gerekmez (canlı ortamda IP yetkilendirmesi yok). Aynı paket iki kez adisyon açmaz.
+- **Trendyol** sayfasında yeni siparişler uyarı sesiyle düşer: hazırlık süresini seçip **Kabul et** (mutfağa fiş basılır) ya da nedeniyle **Reddet**; sonra **Hazır**, kendi kuryenizle çalışıyorsanız **Yola çıktı** ve **Teslim edildi**. İsterseniz otomatik kabul açılır.
+- Online ödenmiş siparişler gün sonu raporunda **Online (Trendyol)** olarak ayrı görünür; kapıda ödemeler nakit/kart olarak işlenir.
+- **Menü**: Trendyol menüsünü Trendyol tutar (API'den ürün eklenemez). Ürünlerinizi Trendyol ürünleriyle eşleştirirsiniz; bizde *tükendi* olan ürün Trendyol'da da kapanır, fiyat farkları tek düğmeyle gönderilir.
+- **İade** talepleri (4 saat içinde yanıt gerekir) kabul/ret edilir; **yorumlar** okunup cevaplanır (Uber Eats'e geçen restoranlarda yorum servisleri kapandığı için orada "kullanılamıyor" yazar).
+- Trendyol'un test ortamı (stage) için **Test ortamı** anahtarı vardır; test hesabı ve IP yetkisi Trendyol'dan istenir. Canlıda kapalı olmalı.
+
+Kapsam dışı: fatura linki gönderimi (e-fatura entegrasyonu olanlar için) ve teslimat bölgeleri düzenleme (Trendyol panelinden yapılır).
+
 ## Fiş yazıcısı
 
 Ağ bağlantılı, **ESC/POS** destekleyen termal fiş yazıcılarıyla çalışır (TCP, genelde port 9100; Türkçe için PC857 kod sayfası).
@@ -210,7 +224,7 @@ Kaldırma, kurulumun yaptığı her şeyi geri alır (servis, zamanlayıcı, uyu
 ## Geliştirme
 
 ```bash
-dotnet test                                   # 63 test: iş kuralları, uçtan uca API akışı, yazıcı ve e-posta taklitleriyle
+dotnet test                                   # 95 test: iş kuralları, uçtan uca API akışı, yazıcı ve e-posta taklitleriyle
 cd web && npm run lint && npx tsc -b          # arayüz denetimi
 dotnet ef migrations add <Ad> -p src/Restoran.Api -o Data/Migrations   # model değişince
 ```
@@ -243,7 +257,7 @@ GET  /api/reports/daily?date=2026-11-10
 
 ## Yol haritası
 
-Ayrıntılar [docs/PLAN.md](docs/PLAN.md) içinde. Sıradakiler: anlık güncelleme (SignalR), Trendyol Yemek entegrasyonu. Öneri ve katkılar için issue açabilirsiniz.
+Ayrıntılar [docs/PLAN.md](docs/PLAN.md) içinde. Sıradakiler: anlık güncelleme (SignalR). Öneri ve katkılar için issue açabilirsiniz.
 
 ## Lisans
 

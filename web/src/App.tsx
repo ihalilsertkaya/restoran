@@ -1,9 +1,11 @@
-import { ChartColumn, LayoutGrid, LogOut, Settings, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { ChartColumn, LayoutGrid, LogOut, Settings, ShoppingBag, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { NavLink, Route, Routes, useMatch } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
+import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { useTrendyolStatus } from './api/queries'
 import { AuthGate } from './auth'
 import { ROLE_LABELS, useAuth } from './auth-context'
 import AccountPage from './pages/finance/AccountPage'
@@ -13,16 +15,61 @@ import OrderPage from './pages/order/OrderPage'
 import ReportPage from './pages/ReportPage'
 import SettingsPage from './pages/SettingsPage'
 import TablesPage from './pages/TablesPage'
+import TrendyolPage from './pages/trendyol/TrendyolPage'
 
 type Access = 'all' | 'cashier' | 'admin'
 
 const NAV: { to: string; label: string; short: string; icon: LucideIcon; access: Access }[] = [
   { to: '/', label: 'Masalar', short: 'Masalar', icon: LayoutGrid, access: 'all' },
+  { to: '/trendyol', label: 'Trendyol', short: 'Trendyol', icon: ShoppingBag, access: 'cashier' },
   { to: '/finance', label: 'Finans', short: 'Finans', icon: Wallet, access: 'cashier' },
   { to: '/report', label: 'Gün Sonu', short: 'Gün Sonu', icon: ChartColumn, access: 'cashier' },
   { to: '/menu', label: 'Menü ve Masalar', short: 'Menü', icon: UtensilsCrossed, access: 'admin' },
   { to: '/settings', label: 'Ayarlar', short: 'Ayarlar', icon: Settings, access: 'admin' },
 ]
+
+/** Kısa iki tonluk uyarı sesi (ses dosyası gerekmez). Tarayıcı, sayfaya hiç dokunulmadıysa sesi engelleyebilir. */
+function beep() {
+  try {
+    const context = new AudioContext()
+    ;[880, 1175].forEach((frequency, i) => {
+      const oscillator = context.createOscillator()
+      const gain = context.createGain()
+      oscillator.frequency.value = frequency
+      gain.gain.value = 0.15
+      oscillator.connect(gain).connect(context.destination)
+      oscillator.start(context.currentTime + i * 0.22)
+      oscillator.stop(context.currentTime + i * 0.22 + 0.18)
+    })
+    setTimeout(() => context.close(), 1000)
+  } catch {
+    // Ses çalınamazsa ekrandaki uyarı yeterli.
+  }
+}
+
+/** Trendyol'da bekleyen sipariş varken uyarır: yeni geldiğinde bildirim, kabul edilene kadar 30 saniyede bir ses. */
+function useTrendyolAlerts(enabled: boolean) {
+  const status = useTrendyolStatus(enabled)
+  const pending = status.data?.enabled ? status.data.pendingCount : 0
+  const previous = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (!status.data) return
+    if (previous.current !== null && pending > previous.current) {
+      beep()
+      toast.info(`Yeni Trendyol siparişi! (${pending} bekliyor)`, { duration: 8000 })
+    }
+    previous.current = pending
+  }, [pending, status.data])
+
+  useEffect(() => {
+    if (pending === 0) return
+    const timer = setInterval(beep, 30_000)
+    return () => clearInterval(timer)
+  }, [pending])
+
+  return { enabled: status.data?.enabled ?? false, pending }
+}
 
 export default function App() {
   return (
@@ -38,7 +85,12 @@ function Shell() {
   // Adisyon ekranında üst/alt menü gösterilmez; ekranın tamamı menüye ve adisyona kalır.
   const isOrderScreen = useMatch('/orders/:id') !== null
   const allowed = (access: Access) => access === 'all' || (access === 'cashier' ? auth.isCashier : auth.isAdmin)
-  const nav = NAV.filter((item) => allowed(item.access))
+  const trendyol = useTrendyolAlerts(auth.isCashier)
+  // Trendyol menüsü sadece entegrasyon açıksa görünür; bekleyen sipariş sayısı rozet olarak gösterilir.
+  const nav = NAV.filter((item) => allowed(item.access) && (item.to !== '/trendyol' || trendyol.enabled)).map((item) => ({
+    ...item,
+    badge: item.to === '/trendyol' ? trendyol.pending : 0,
+  }))
 
   const guard = (access: Access, page: ReactNode) =>
     allowed(access) ? page : <p className="p-8 text-center text-muted-foreground">Bu sayfayı görme yetkiniz yok.</p>
@@ -51,7 +103,7 @@ function Shell() {
             <UtensilsCrossed className="size-5 text-primary" /> Restoran
           </span>
           <nav className="hidden flex-1 gap-1 sm:flex">
-            {nav.map(({ to, label, icon: Icon }) => (
+            {nav.map(({ to, label, icon: Icon, badge }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -65,6 +117,7 @@ function Shell() {
               >
                 <Icon className="size-4" />
                 {label}
+                {badge > 0 && <span className="rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground">{badge}</span>}
               </NavLink>
             ))}
           </nav>
@@ -84,6 +137,7 @@ function Shell() {
         <Routes>
           <Route path="/" element={<TablesPage />} />
           <Route path="/orders/:id" element={<OrderPage />} />
+          <Route path="/trendyol" element={guard('cashier', <TrendyolPage />)} />
           <Route path="/finance" element={guard('cashier', <FinancePage />)} />
           <Route path="/finance/:id" element={guard('cashier', <AccountPage />)} />
           <Route path="/report" element={guard('cashier', <ReportPage />)} />
@@ -99,16 +153,19 @@ function Shell() {
           className="pb-safe fixed inset-x-0 bottom-0 z-30 grid border-t bg-card pt-2 sm:hidden"
           style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}
         >
-          {nav.map(({ to, short, icon: Icon }) => (
+          {nav.map(({ to, short, icon: Icon, badge }) => (
             <NavLink
               key={to}
               to={to}
               end={to === '/'}
               className={({ isActive }) =>
-                cn('flex flex-col items-center gap-1 text-[11px] font-medium text-muted-foreground', isActive && 'text-primary')
+                cn('relative flex flex-col items-center gap-1 text-[11px] font-medium text-muted-foreground', isActive && 'text-primary')
               }
             >
               <Icon className="size-5" />
+              {badge > 0 && (
+                <span className="absolute top-[-4px] right-[22%] rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">{badge}</span>
+              )}
               {short}
             </NavLink>
           ))}

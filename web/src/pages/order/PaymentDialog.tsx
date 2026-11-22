@@ -18,7 +18,7 @@ import { formatMoney, METHOD_LABELS, parseAmount } from '../../format'
 const CASH_NOTES = [50, 100, 200, 500, 1000]
 const SPLITS = [2, 3, 4]
 
-const METHOD_ICONS = { Cash: Banknote, Card: CreditCard, Iban: Landmark, Debt: NotebookPen }
+const METHOD_ICONS = { Cash: Banknote, Card: CreditCard, Iban: Landmark, Debt: NotebookPen, Online: CreditCard }
 
 const roundUp = (value: number) => Math.ceil(value * 100) / 100
 

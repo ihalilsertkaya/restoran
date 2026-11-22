@@ -223,6 +223,7 @@ public class MailAndReportTests(ApiFactory factory) : IClassFixture<ApiFactory>,
         // Yazıcı ve yedek ayarlanmamış: hata değil, uyarı.
         Assert.Equal(CheckState.Warning, checks.Single(c => c.Id == "printer").State);
         Assert.Equal(CheckState.Warning, checks.Single(c => c.Id == "backup").State);
+        Assert.Contains(checks, c => c.Id == "trendyol"); // kapalıysa uyarı, açıksa durum
     }
 
     private async Task<StatusCheck> CheckAsync(string id) =>

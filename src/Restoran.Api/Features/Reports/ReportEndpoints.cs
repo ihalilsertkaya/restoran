@@ -16,6 +16,8 @@ public record DailyReport(
     decimal CardTotal,
     decimal IbanTotal,
     decimal DebtTotal,
+    /// <summary>Platformda (Trendyol) önceden ödenmiş siparişler.</summary>
+    decimal OnlineTotal,
     /// <summary>Satış toplamı (veresiye dahil).</summary>
     decimal Total,
     /// <summary>Gün içinde müşterilerden alınan eski borç tahsilatları.</summary>
@@ -51,6 +53,7 @@ public static class ReportEndpoints
             r.CardTotal,
             r.IbanTotal,
             r.DebtTotal,
+            r.OnlineTotal,
             r.Total,
             r.CustomerCollections,
             r.SupplierPayments,

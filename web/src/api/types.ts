@@ -3,7 +3,7 @@
 export type OrderChannel = 'DineIn' | 'Takeaway' | 'Trendyol'
 export type OrderStatus = 'Open' | 'Paid' | 'Cancelled'
 /** Debt: borca yaz (veresiye). */
-export type PaymentMethod = 'Cash' | 'Card' | 'Iban' | 'Debt'
+export type PaymentMethod = 'Cash' | 'Card' | 'Iban' | 'Debt' | 'Online'
 export type UserRole = 'Waiter' | 'Cashier' | 'Admin'
 export type AccountKind = 'Customer' | 'Supplier'
 export type EntryKind = 'Charge' | 'Payment'
@@ -118,6 +118,8 @@ export interface DailyReport {
   cardTotal: number
   ibanTotal: number
   debtTotal: number
+  /** Platformda (Trendyol) önceden ödenmiş siparişler. */
+  onlineTotal: number
   total: number
   customerCollections: number
   supplierPayments: number
@@ -211,4 +213,154 @@ export interface StatusCheck {
   title: string
   state: 'Ok' | 'Warning' | 'Error'
   detail: string
+}
+
+/* ------------------------------------------------------------------ Trendyol Yemek */
+
+export interface TrendyolSettings {
+  enabled: boolean
+  supplierId: number | null
+  apiKey: string | null
+  hasApiSecret: boolean
+  storeId: number | null
+  agentEmail: string | null
+  useStage: boolean
+  autoAccept: boolean
+  defaultPrepMinutes: number
+  syncMenu: boolean
+  isConfigured: boolean
+}
+
+export interface TrendyolStatus {
+  enabled: boolean
+  configured: boolean
+  useStage: boolean
+  lastOkAt: string | null
+  lastError: string | null
+  pendingCount: number
+  activeCount: number
+  defaultPrepMinutes: number
+  autoAccept: boolean
+  storeId: number | null
+}
+
+export interface TrendyolOrderItem {
+  name: string
+  quantity: number
+  unitPrice: number
+  options: string | null
+}
+
+/** Platform durumu: Created (yeni), Picking (hazırlanıyor), Invoiced (hazır), Shipped (yolda), Delivered, Cancelled, UnSupplied (reddedildi). */
+export type TrendyolStatusName = 'Created' | 'Picking' | 'Invoiced' | 'Shipped' | 'Delivered' | 'Cancelled' | 'UnSupplied'
+
+export interface TrendyolOrder {
+  orderId: number
+  packageId: string
+  orderNumber: string | null
+  orderCode: string | null
+  status: TrendyolStatusName
+  localStatus: OrderStatus
+  receivedAt: string
+  acceptedAt: string | null
+  preparationMinutes: number | null
+  dueAt: string | null
+  total: number
+  externalTotal: number
+  totalMismatch: boolean
+  customerName: string | null
+  phone: string | null
+  address: string | null
+  note: string | null
+  paymentType: string | null
+  paymentDetail: string | null
+  isPrepaid: boolean
+  isOwnCourier: boolean
+  isStorePickup: boolean
+  partialCancel: boolean
+  items: TrendyolOrderItem[]
+}
+
+export interface TrendyolWorkingHour {
+  dayOfWeek: string
+  openingTime: string
+  closingTime: string
+}
+
+export interface TrendyolStore {
+  id: number
+  name: string
+  workingStatus: string
+  deliveryType: string | null
+  prepMinutes: number | null
+  phone: string | null
+  address: string | null
+  workingHours: TrendyolWorkingHour[]
+}
+
+export interface MenuMatch {
+  productId: number
+  productName: string
+  productPrice: number
+  productAvailable: boolean
+  trendyolProductId: number | null
+  trendyolName: string | null
+  trendyolPrice: number | null
+  trendyolActive: boolean | null
+}
+
+export interface TrendyolMenuProduct {
+  id: number
+  name: string
+  price: number
+  active: boolean
+}
+
+export interface TrendyolMenu {
+  matches: MenuMatch[]
+  trendyolProducts: TrendyolMenuProduct[]
+}
+
+export interface RemoteList<T> {
+  available: boolean
+  items: T[]
+  message: string | null
+}
+
+export interface ClaimItem {
+  id: string
+  status: string
+  reason: string | null
+  note: string | null
+  price: number
+  imageUrls: string[]
+}
+
+export interface Claim {
+  id: string
+  orderNumber: string | null
+  createdAt: string | null
+  type: string | null
+  refundType: string | null
+  totalPrice: number
+  items: ClaimItem[]
+}
+
+export interface Review {
+  reviewId: string
+  createdAt: string | null
+  average: number | null
+  flavor: number | null
+  service: number | null
+  delivery: number | null
+  products: string[]
+  comment: string | null
+  answerText: string | null
+  answerStatus: string | null
+  rejectReason: string | null
+}
+
+export interface Reason {
+  id: number
+  name: string
 }

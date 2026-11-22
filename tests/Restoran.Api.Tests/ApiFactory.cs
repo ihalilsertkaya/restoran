@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Restoran.Api.Domain;
 using Restoran.Api.Features.Auth;
 using Restoran.Api.Features.Reporting;
+using Restoran.Api.Features.Trendyol;
 
 namespace Restoran.Api.Tests;
 
@@ -20,6 +21,9 @@ public class ApiFactory : WebApplicationFactory<Program>
     /// <summary>Gerçek SMTP yerine kullanılan sahte gönderici.</summary>
     public FakeMailer Mailer { get; } = new();
 
+    /// <summary>Gerçek Trendyol yerine kullanılan sahte API.</summary>
+    public FakeTrendyolApi Trendyol { get; } = new();
+
     /// <summary>Sistem durumu testleri için yedek klasörü (boş başlar).</summary>
     public string BackupDir => Path.Combine(_dataDir, "yedek");
 
@@ -31,7 +35,11 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Default", $"Data Source={Path.Combine(_dataDir, "test.db")};Pooling=False");
         builder.UseSetting("Storage:Images", Path.Combine(_dataDir, "images"));
-        builder.ConfigureTestServices(services => services.AddSingleton<IMailSender>(Mailer));
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<IMailSender>(Mailer);
+            services.AddSingleton<ITrendyolApiFactory>(new FakeTrendyolFactory(Trendyol));
+        });
     }
 
     /// <summary>Verilen rolde giriş yapmış bir istemci (her istemcinin kendi çerezi vardır).</summary>

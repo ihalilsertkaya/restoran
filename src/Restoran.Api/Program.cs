@@ -11,6 +11,7 @@ using Restoran.Api.Features.Printing;
 using Restoran.Api.Features.Reporting;
 using Restoran.Api.Features.Reports;
 using Restoran.Api.Features.System;
+using Restoran.Api.Features.Trendyol;
 using Restoran.Api.Features.Tables;
 using Restoran.Api.Features.Users;
 using Scalar.AspNetCore;
@@ -23,9 +24,13 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ImageStorage>();
 builder.Services.AddSingleton<IMailSender, SmtpMailSender>();
+builder.Services.AddHttpClient("trendyol");
+builder.Services.AddSingleton<ITrendyolApiFactory, TrendyolApiFactory>();
 // Zamanlanmış e-posta raporları (testlerde kapalı: dakikada bir arka plan işi çalıştırmasın).
 if (!builder.Environment.IsEnvironment("Testing"))
     builder.Services.AddHostedService<ReportScheduler>();
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<TrendyolWorker>();
 builder.Services.AddRestaurantAuth();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
@@ -69,6 +74,7 @@ api.MapAccountEndpoints();
 api.MapPrintingEndpoints();
 api.MapQuickNoteEndpoints();
 api.MapMailEndpoints();
+api.MapTrendyolEndpoints();
 api.MapSystemStatusEndpoints();
 api.MapFallback(() => TypedResults.NotFound()).AllowAnonymous();
 
