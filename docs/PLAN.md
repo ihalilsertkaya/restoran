@@ -1,6 +1,6 @@
 # Restoran Yazılımı — Plan
 
-Tek restoranda (akraba işletmesi) kullanılacak. Satış / çoklu şube hedefi yok; bu yüzden
+Tek restoranda kullanılacak. Satış / çoklu şube hedefi yok; bu yüzden
 **sade tutuyoruz**: tek API projesi, tek SQLite dosyası, gereksiz katman yok.
 
 ## Teknik kararlar

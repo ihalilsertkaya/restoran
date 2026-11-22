@@ -27,7 +27,7 @@ dotnet publish src/Restoran.Api -c Release -r "$RID" --self-contained \
   -p:DebugType=none -p:DebugSymbols=false -o "$OUT/app" --nologo -v q
 
 echo "==> Kurulum betikleri ekleniyor"
-cp deploy/kur.sh deploy/guncelle.sh deploy/yedekle.sh "$OUT/"
+cp deploy/kur.sh deploy/guncelle.sh deploy/kaldir.sh deploy/yedekle.sh "$OUT/"
 chmod +x "$OUT"/*.sh "$OUT/app/Restoran.Api"
 echo "$VERSION" > "$OUT/VERSION"
 echo "$RID" > "$OUT/ARCH"

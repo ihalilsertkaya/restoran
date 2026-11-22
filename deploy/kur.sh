@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Restoran sistemini Debian/Ubuntu bilgisayara kurar (ilk kurulum).
+# Restoran sistemini Debian/Ubuntu bilgisayara kurar (ilk kurulum). Kaldırmak için: ./kaldir.sh
 #
 #   sudo ./kur.sh                  Tüm adımları sırayla yapar. Zaten hazır olanları atlar, bozmaz.
 #   sudo ./kur.sh --sadece paketler  Yalnızca o adımı yeniden kurar (diğerlerine dokunmaz).
@@ -259,6 +259,14 @@ do_kapak() {
   mkdir -p /etc/systemd/logind.conf.d
   logind_conf > /etc/systemd/logind.conf.d/restoran.conf
   # Masaüstü ortamları uykuyu kendileri başlatabilir; uyku hedeflerini engelleyerek garantiye alınır.
+  # Önceden elle engellenmiş olanlar kaydedilmez: kaldir.sh yalnızca bizim engellediklerimizi geri açar.
+  local t
+  if [[ ! -f "$STATE_DIR/maskelenen" ]]; then
+    : > "$STATE_DIR/maskelenen"
+    for t in sleep suspend hibernate hybrid-sleep; do
+      [[ "$(systemctl is-enabled "$t.target" 2>/dev/null)" == masked ]] || echo "$t.target" >> "$STATE_DIR/maskelenen"
+    done
+  fi
   systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
   # logind'i yeniden başlatmak oturumu düşürebilir; ayar HUP ile yeniden okutulur.
   systemctl kill -s HUP systemd-logind || true

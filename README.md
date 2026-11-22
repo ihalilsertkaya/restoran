@@ -1,103 +1,225 @@
 # Restoran
 
-Tek restoran için adisyon ve sipariş yönetimi. ASP.NET Core 10 + SQLite, arayüz React + Vite + Tailwind + shadcn/ui.
-Plan ve yol haritası: [docs/PLAN.md](docs/PLAN.md)
+**Küçük restoranlar için internetsiz çalışan, kendi bilgisayarında barındırılan adisyon ve sipariş sistemi.**
 
-## Geliştirme
+Garsonlar telefondan ya da tabletten masaya sipariş girer, mutfağa ve kasaya fiş otomatik basılır, gün sonunda ciro raporu e-postanıza gelir.
+Aylık abonelik yok, internet kesilince restoran durmaz, tüm veri sizin bilgisayarınızda kalır.
 
-İki terminal açılır:
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
+![React 19](https://img.shields.io/badge/React-19-61DAFB)
+![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57)
+![Debian](https://img.shields.io/badge/Debian-A81D33?logo=debian&logoColor=white)
+![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-green)
 
-```bash
-# 1. terminal — backend (http://localhost:5255)
-dotnet run --project src/Restoran.Api
-```
+> *English:* a self-hosted, offline-first point-of-sale for a single restaurant (table orders, kitchen & receipt printing on
+> ESC/POS network printers, split payments, tabs, daily/weekly/monthly sales reports by e-mail). ASP.NET Core 10 + SQLite + React.
+> The UI and docs are in Turkish.
 
-```bash
-# 2. terminal — arayüz (http://localhost:5173, ilk seferde: npm install)
-cd web && npm run dev
-```
+## İçindekiler
 
-Tarayıcıda **http://localhost:5173** açılır. Arayüz `/api` isteklerini backend'e yönlendirir;
-kod değişince sayfa kendiliğinden yenilenir. Aynı Wi‑Fi'daki tabletten `http://<bilgisayar-ip>:5173`.
+- [Özellikler](#özellikler) · [Nasıl çalışır](#nasıl-çalışır) · [Hızlı deneme](#hızlı-deneme-geliştirme)
+- [Restoran bilgisayarına kurulum](#restoran-bilgisayarına-kurulum-debian) · [Yazıcı](#fiş-yazıcısı) · [E-posta raporları](#e-posta-raporları)
+- [Yedekleme](#yedekleme-ve-geri-yükleme) · [Kaldırma](#kaldırma) · [Güvenlik](#güvenlik-notları) · [Geliştirme](#geliştirme) · [Yol haritası](#yol-haritası)
 
-- API dokümanı ve deneme ekranı: http://localhost:5255/scalar/v1
-- Geliştirme ortamında boş veritabanına örnek menü, 8 masa ve üç kullanıcı eklenir:
-  **Yönetici** PIN 1234 · **Kasa** PIN 2222 · **Garson Ali** PIN 1111.
-  Üretimde hiç kullanıcı yoksa ilk açılışta yönetici hesabı oluşturma ekranı gelir.
-- Ürün görselleri: `src/Restoran.Api/data/images/` (yedek alırken `data` klasörünün tamamı kopyalanır).
-- Veritabanı: `src/Restoran.Api/data/restoran.db` (git'e girmez).
-- Testler: `dotnet test` · Arayüz kontrolü: `cd web && npm run lint && npx tsc -b`
+## Özellikler
 
-## Roller
+| | |
+|---|---|
+| **Sipariş** | Masa planı (bölgelere ayrılmış), masa veya paket adisyonu, ürün notu ("acılı", "soğansız"), kalem iptali, masa taşıma |
+| **Ödeme** | Nakit, kredi kartı, IBAN, **borca yaz (veresiye)**, parçalı ödeme, para üstü, yüzde veya tutar indirimi, ikram |
+| **Fiş yazdırma** | Ağ üzerindeki termal fiş yazıcılarına (ESC/POS) doğrudan basar. **Kasa ve mutfak için ayrı yazıcı** kullanılabilir. 80 / 58 mm, Türkçe karakter desteği. "Mutfağa gönder" sadece henüz gönderilmemiş ürünleri basar, sonradan çıkarılan ürün için **İPTAL fişi** çıkar |
+| **Menü** | Kategori, ürün, fiyat, ürün görseli, **tükendi** anahtarı. Sipariş anında fiyat kopyalanır, menü fiyatı değişince eski adisyonlar bozulmaz |
+| **Finans** | Müşteri (veresiye) ve tedarikçi cari hesapları: borç, tahsilat, alım, ödeme, bakiye |
+| **Raporlar** | Gün sonu raporu (nakit/kart/IBAN, kasadaki nakit, en çok satanlar) ve **e-postayla otomatik günlük / haftalık / aylık rapor** (önceki dönemle karşılaştırmalı) |
+| **Kullanıcılar** | PIN ile giriş, üç rol (Garson / Kasa / Yönetici). Yetkiler sunucuda da denetlenir, arayüzde sadece gizlenmez |
+| **Çoklu cihaz** | Aynı Wi‑Fi'daki tüm telefon, tablet ve bilgisayarlar aynı anda kullanabilir; değişiklikler birkaç saniyede diğer cihazlara yansır |
+| **Kolay işletme** | Tek komutla kurulum, **Sistem** sayfasında ✔ / ✘ ön kontrol, her gece otomatik yedek, geri dönüşlü güncelleme |
+
+### Roller
 
 | | Garson | Kasa | Yönetici |
-|---|---|---|---|
+|---|:---:|:---:|:---:|
 | Masa / sipariş, ürün ekle-çıkar, not | ✓ | ✓ | ✓ |
 | Ödeme al: nakit, kart, IBAN | ✓ | ✓ | ✓ |
 | İndirim, ikram, sipariş iptali, borca yazma | | ✓ | ✓ |
 | Finans (müşteri / tedarikçi cari), gün sonu | | ✓ | ✓ |
-| Menü, masalar, kullanıcılar, yazıcı ayarı | | | ✓ |
+| Menü, masalar, kullanıcılar, yazıcı ve e-posta ayarı | | | ✓ |
 
-Yetkiler backend'de de kontrol edilir (`Common/Auth.cs`), arayüzde sadece gizlenmez.
+## Nasıl çalışır
+
+```
+ Telefon / Tablet / PC  ──Wi‑Fi──►  Restoran bilgisayarı (Debian)
+   (tarayıcıda açılır)               ├─ Restoran servisi  (ASP.NET Core + SQLite, port 5000)
+                                     ├─ Fiş yazıcısı  ◄── TCP 9100 (ESC/POS)
+                                     ├─ Mutfak yazıcısı ◄── TCP 9100 (isteğe bağlı)
+                                     └─ Gece yedeği, e-posta raporları (internet varsa)
+```
+
+Tek program çalışır: API arayüzü de sunar. Veritabanı tek bir SQLite dosyasıdır, ayrı bir veritabanı sunucusu kurmazsınız.
+İnternet sadece e-posta raporu için gerekir; kesilirse rapor bağlantı gelince gönderilir, siparişler etkilenmez.
+
+## Hızlı deneme (geliştirme)
+
+Gereksinimler: [.NET 10 SDK](https://dotnet.microsoft.com/download) ve Node.js 24.
+
+```bash
+git clone https://github.com/ihalilsertkaya/restoran.git && cd restoran
+
+# 1. terminal: API (http://localhost:5255)
+dotnet run --project src/Restoran.Api
+
+# 2. terminal: arayüz (http://localhost:5173)
+cd web && npm install && npm run dev
+```
+
+Tarayıcıda **http://localhost:5173** açılır. Geliştirme ortamında boş veritabanına örnek menü, 8 masa ve üç kullanıcı eklenir:
+
+| Kullanıcı | PIN |
+|---|---|
+| Yönetici | `1234` |
+| Kasa | `2222` |
+| Garson Ali | `1111` |
+
+Üretimde hiç kullanıcı yoksa ilk açılışta **yönetici hesabı oluşturma** ekranı gelir. API dokümanı: http://localhost:5255/scalar/v1
 
 ## Restoran bilgisayarına kurulum (Debian)
 
-Geliştirme bilgisayarında tek paket üretilir. Pakette sadece derlenmiş uygulama vardır, kaynak kod yoktur:
+Kurulum betikleri **Debian** (ve Ubuntu) için hazırlandı; 7/24 açık duracak sade bir bilgisayar yeterlidir.
+Hedef bilgisayara .NET, Node ya da kaynak kod kurmanız gerekmez.
+
+**1. Paketi hazırlayın** (geliştirme bilgisayarında):
 
 ```bash
-./deploy/paketle.sh          # testleri çalıştırır, dist/restoran-<sürüm>-linux-x64.tar.gz üretir
+./deploy/paketle.sh
 ```
 
-Restoran PC'sinde (paketi USB veya ağla kopyalayıp):
+Testleri çalıştırır ve `dist/restoran-<sürüm>-linux-x64.tar.gz` üretir. Pakette yalnızca derlenmiş uygulama ve betikler bulunur.
+
+**2. Restoran bilgisayarında kurun:**
 
 ```bash
 tar xzf restoran-*.tar.gz && cd restoran-*/
-sudo ./kur.sh                # adım adım ✔ / ✘ gösterir; hata olan adım tek başına tekrar denenir:
-sudo ./kur.sh --sadece paketler
-sudo ./guncelle.sh           # sonraki sürümlerde: yedek alır, geçer, açılmazsa eski sürüme döner
+sudo ./kur.sh
 ```
 
-Kurulum: servis kullanıcısı, `/opt/restoran` (uygulama), `/var/lib/restoran` (veritabanı, görseller, yedekler),
-açılışta başlayan systemd servisi, kapak kapanınca uyumama ve her gece 04:30'da yedek. Tabletler `http://<pc-ip>:5000` adresine bağlanır.
-Ayarlar → **Sistem** sayfası yazıcı, e-posta, disk ve yedek durumunu ✔ / ✘ ile gösterir;
-Ayarlar → **E-posta** günlük, haftalık ve aylık ciro raporlarını mail olarak gönderir.
+Kurulum adım adım ilerler ve her adımı gösterir:
 
-## Elle çalıştırma (geliştirme / deneme)
+```
+[✔] Sistem uyumu (Debian/Ubuntu, systemd, işlemci)
+[✔] Gerekli sistem paketleri (ICU, saat dilimi, sertifika, sqlite3)
+[✘] Servis kullanıcısı (restoran)
+      ↳ useradd: ...sebep...
+[–] Klasörler ve izinler  (önce düzelmeli: Servis kullanıcısı (restoran))
+```
 
-Arayüz build edilip API'nin `wwwroot` klasörüne konur; böylece sadece API çalışır:
+Bir adım hata verirse sebebi yanında yazar. Sorunu giderdikten sonra **yalnızca o adımı** yeniden deneyebilirsiniz, tamamlananlar bozulmaz:
 
 ```bash
-cd web && npm run build && cd ..
-dotnet run --project src/Restoran.Api -c Release --no-launch-profile --urls http://0.0.0.0:5000
+sudo ./kur.sh --sadece kullanici
+./kur.sh --liste                 # adımların son durumu
 ```
 
-Model değişince migration:
+Kurulum şunları yapar: servis kullanıcısı, `/opt/restoran` (uygulama), `/var/lib/restoran` (veritabanı, görseller, yedekler),
+açılışta başlayıp çökerse yeniden başlayan systemd servisi, **kapak kapanınca / boşta uyumama** ayarı (`--kapak-atla` ile atlanır) ve gece yedeği.
+Bittiğinde tabletler için adresi yazar: `http://<bilgisayar-ip>:5000`. Bilgisayara modemden **sabit IP** vermenizi öneririz.
+
+**3. Güncelleme** (yeni paketi açıp):
 
 ```bash
-dotnet ef migrations add <Ad> -p src/Restoran.Api -o Data/Migrations
+sudo ./guncelle.sh
 ```
 
-Uygulama açılırken migration'ları kendisi uygular.
+Önce yedek alır, yeni sürümü yan klasöre koyar, geçiş yapar ve sağlık kontrolü yapar. Yeni sürüm açılmazsa **otomatik olarak eski sürüme döner**.
+Veritabanına ve görsellere dokunulmaz; veritabanı şeması uygulama açılırken kendiliğinden güncellenir.
 
-## Yapı
+**Durum kontrolü:** uygulamada **Ayarlar → Sistem** sayfası veritabanı, disk, saat dilimi, yazıcılar, e-posta ve yedeği ✔ / ! / ✘ olarak gösterir.
+Servis günlüğü: `journalctl -u restoran -e`.
+
+## Fiş yazıcısı
+
+Ağ bağlantılı, **ESC/POS** destekleyen termal fiş yazıcılarıyla çalışır (TCP, genelde port 9100; Türkçe için PC857 kod sayfası).
+Xprinter XP-Q805K ile kullanılmaktadır.
+
+1. Yazıcının IP adresini öğrenin: yazıcı kapalıyken **FEED** tuşuna basılı tutup açın, yazdırdığı sayfada IP yazar.
+2. **Ayarlar → Yazıcı**'ya IP adresini girin, **Test fişi yazdır**'a basın.
+3. Mutfak için ikinci bir yazıcı varsa ayrıca girin; boş bırakılırsa mutfak fişleri de fiş yazıcısından çıkar.
+
+Yazıcıya modemden sabit IP verin; adres değişirse fiş çıkmaz. Yazıcıya ulaşılamazsa hiçbir sipariş kaybolmaz, ürünler "gönderilmedi" olarak kalır.
+
+## E-posta raporları
+
+**Ayarlar → E-posta** sayfasından SMTP bilgilerinizi ve alıcıları girin, **Test e-postası gönder** ile deneyin.
+
+| Rapor | Ne zaman | İçerik |
+|---|---|---|
+| Günlük | Varsayılan 23:30 | O günün ciro, ödeme türü dağılımı, kasadaki nakit, en çok satanlar, geçen haftanın aynı gününe göre fark |
+| Haftalık | Pazartesi 08:00 | Geçen pazartesi-pazar, gün gün satış, önceki haftaya göre fark |
+| Aylık | Ayın 1'i 08:00 | Geçen ayın tamamı, gün gün satış, önceki aya göre fark |
+
+- Bilgisayar gönderim saatinde kapalıysa ya da internet yoksa, açılınca / bağlanınca **kaçırılan rapor gönderilir**; aynı rapor iki kez gitmez.
+- Port 587 (STARTTLS) ve 465 (SSL) otomatik tanınır. Gmail için normal şifre değil **uygulama şifresi** gerekir.
+- Bu iş için **ayrı, boş bir posta hesabı** kullanmanızı öneririz (şifre bkz. [Güvenlik notları](#güvenlik-notları)).
+
+## Yedekleme ve geri yükleme
+
+Her gece 04:30'da veritabanı ve ürün görselleri `/var/lib/restoran/yedek/yedek-<tarih>.tar.gz` olarak yedeklenir, son 14 yedek tutulur.
+Elle yedek: `sudo -u restoran env RESTORAN_DATA=/var/lib/restoran/data RESTORAN_BACKUP=/var/lib/restoran/yedek /opt/restoran/yedekle.sh`
+
+Yedekler aynı bilgisayardadır; bilgisayar bozulursa onlar da gider. **Yedek klasörünü düzenli olarak başka bir yere** (harici disk, bulut) kopyalayın.
+
+Geri yükleme:
+
+```bash
+sudo systemctl stop restoran
+sudo rm -f /var/lib/restoran/data/restoran.db*
+sudo tar -xzf /var/lib/restoran/yedek/yedek-XXXX.tar.gz -C /var/lib/restoran/data
+sudo chown -R restoran:restoran /var/lib/restoran/data
+sudo systemctl start restoran
+```
+
+## Kaldırma
+
+```bash
+./kaldir.sh --deneme              # hiçbir şey yapmaz, neleri kaldıracağını gösterir
+sudo ./kaldir.sh                  # uygulamayı ve servisleri kaldırır, VERİYİ KORUR
+sudo ./kaldir.sh --veriyi-de-sil  # veritabanı, görseller ve yedekler dahil her şeyi siler (SIL yazmanızı ister)
+```
+
+Kaldırma, kurulumun yaptığı her şeyi geri alır (servis, zamanlayıcı, uyumama ayarı, klasörler). Genel sistem paketleri (libicu, sqlite3, curl…) başka programlar da kullanabileceği için bırakılır.
+
+## Güvenlik notları
+
+- Sistem **yerel ağ için** tasarlandı. Port 5000'i internete açmayın. Uzaktan erişim için VPN (örn. Tailscale) veya uzak masaüstü kullanın.
+- PIN'ler düz metin saklanmaz (PBKDF2-SHA256, tuzlu). Giriş çerezi `HttpOnly` ve `SameSite=Strict`'tir.
+- SMTP şifresi, uygulamanın e-postayı gönderebilmesi için veritabanında **düz metin** saklanır (hash'lenemez, uygulamanın kendisi kullanır). Veri klasörü yalnızca servis kullanıcısına açıktır (`700`); yine de bu iş için ayrılmış bir posta hesabı kullanın.
+- Servis ayrıcalıksız `restoran` kullanıcısıyla, `NoNewPrivileges` ve `ProtectSystem=strict` ile çalışır.
+- Bir güvenlik açığı bulursanız lütfen herkese açık issue yerine GitHub profilimdeki iletişim yoluyla bildirin.
+
+## Geliştirme
+
+```bash
+dotnet test                                   # 40 test: iş kuralları, uçtan uca API akışı, yazıcı ve e-posta taklitleriyle
+cd web && npm run lint && npx tsc -b          # arayüz denetimi
+dotnet ef migrations add <Ad> -p src/Restoran.Api -o Data/Migrations   # model değişince
+```
 
 ```
 src/Restoran.Api/
   Domain/      Varlıklar ve iş kuralları (Order: kalem ekleme, iptal, ödeme)
   Data/        DbContext, migration'lar, örnek veri
-  Features/    Endpoint'ler: Menu, Tables, Orders, Reports
-  Common/      Ortak altyapı (hata yönetimi)
+  Features/    Endpoint'ler: Menu, Tables, Orders, Accounts, Printing, Reports, Reporting (e-posta), System (ön kontrol)
+  Common/      Ortak altyapı (hata yönetimi, yetki, ayar deposu)
 web/src/
   api/         Fetch istemcisi, tipler, React Query kancaları
-  pages/       Masalar, Adisyon, Menü ve Masalar, Gün Sonu
-  components/  ui/ = shadcn/ui bileşenleri (npx shadcn add ile eklenir, elle düzenlenmez),
-               ResponsiveDialog (PC'de pencere, telefonda alttan panel), ConfirmButton
-tests/Restoran.Api.Tests/
-  OrderTests.cs       İş kuralı birim testleri
-  OrderFlowTests.cs   Gerçek API üzerinden uçtan uca akış
+  pages/       Masalar, Adisyon, Menü ve Masalar, Gün Sonu, Finans, Ayarlar
+  components/  ui/ = shadcn/ui bileşenleri, ResponsiveDialog (PC'de pencere, telefonda alttan panel)
+deploy/        paketle.sh, kur.sh, guncelle.sh, kaldir.sh, yedekle.sh
+tests/         OrderTests, OrderFlowTests, PrintingTests, RoleAndFinanceTests, ReportingTests
 ```
 
-## Temel akış
+**Teknoloji:** ASP.NET Core 10 (Minimal API) · EF Core + SQLite (WAL) · MailKit · React 19 · Vite · TypeScript · Tailwind CSS 4 · shadcn/ui · TanStack Query · xUnit.
+
+Temel API akışı (tam doküman geliştirme ortamında `/scalar/v1`):
 
 ```
 POST /api/orders                    { "channel": "DineIn", "tableId": 3 }
@@ -106,3 +228,12 @@ POST /api/orders/{id}/payments      { "amount": 500, "method": "Cash" }
 GET  /api/tables                    masa planı + açık adisyonlar
 GET  /api/reports/daily?date=2026-11-10
 ```
+
+## Yol haritası
+
+Ayrıntılar [docs/PLAN.md](docs/PLAN.md) içinde. Sıradakiler: ürün seçenekleri (porsiyon, ekstra), ürün bazlı hesap bölme,
+anlık güncelleme (SignalR), Trendyol Yemek entegrasyonu. Öneri ve katkılar için issue açabilirsiniz.
+
+## Lisans
+
+[MIT](LICENSE) © 2026 İbrahim Halil Sertkaya
