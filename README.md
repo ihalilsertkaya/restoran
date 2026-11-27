@@ -1,26 +1,80 @@
-# Restoran
+<h1 align="center">Restoran</h1>
 
-**Küçük restoranlar için internetsiz çalışan, kendi bilgisayarında barındırılan adisyon ve sipariş sistemi.**
+<p align="center">
+  <b>Küçük restoranlar için internetsiz çalışan, kendi bilgisayarınızda duran adisyon ve sipariş sistemi.</b><br>
+  Garson tabletten siparişi girer, fiş mutfağa ve kasaya kendiliğinden basılır, gün sonu raporu e-postanıza gelir.
+</p>
 
-Garsonlar telefondan ya da tabletten masaya sipariş girer, mutfağa ve kasaya fiş otomatik basılır, gün sonunda ciro raporu e-postanıza gelir.
-Aylık abonelik yok, internet kesilince restoran durmaz, tüm veri sizin bilgisayarınızda kalır.
+<p align="center">
+  <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB">
+  <img alt="SQLite" src="https://img.shields.io/badge/SQLite-WAL-003B57">
+  <img alt="Debian" src="https://img.shields.io/badge/Debian-A81D33?logo=debian&logoColor=white">
+  <img alt="Windows" src="https://img.shields.io/badge/Windows-0078D4?logo=windows&logoColor=white">
+  <img alt="Lisans: MIT" src="https://img.shields.io/badge/lisans-MIT-green">
+</p>
 
-![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
-![React 19](https://img.shields.io/badge/React-19-61DAFB)
-![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57)
-![Debian](https://img.shields.io/badge/Debian-A81D33?logo=debian&logoColor=white)
-![Windows](https://img.shields.io/badge/Windows-0078D4?logo=windows&logoColor=white)
-![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-green)
+![Masa planı: dolu masalar tutarı ve açık kalma süresiyle](docs/ekranlar/masalar.png)
+
+- **Aylık kira yok.** Bir kez kurulur, restoranın kendi bilgisayarında çalışır.
+- **İnternet kesilince restoran durmaz.** Tabletler aynı Wi‑Fi üzerinden bağlanır; internet yalnızca e-posta raporu ve bulut yedeği içindir.
+- **Veri sizde kalır.** Tek bir SQLite dosyası, her gece otomatik yedek, isterseniz buluta da kopya.
+- **Debian/Ubuntu mini PC'ye ya da mevcut Windows kasa bilgisayarına** kurulur; telefon, tablet ve bilgisayarlar tarayıcıdan kullanır, uygulama yüklemek gerekmez.
 
 > *English:* a self-hosted, offline-first point-of-sale for a single restaurant (table orders, kitchen & receipt printing on
-> ESC/POS network printers, split payments, tabs, daily/weekly/monthly sales reports by e-mail). ASP.NET Core 10 + SQLite + React.
-> The UI and docs are in Turkish.
+> ESC/POS network printers, split payments, tabs, daily/weekly/monthly sales reports by e-mail). Runs on Debian/Ubuntu or as a
+> Windows service. ASP.NET Core 10 + SQLite + React. The UI and docs are in Turkish.
 
 ## İçindekiler
 
-- [Özellikler](#özellikler) · [Nasıl çalışır](#nasıl-çalışır) · [Hızlı deneme](#hızlı-deneme-geliştirme)
-- [Restoran bilgisayarına kurulum](#restoran-bilgisayarına-kurulum-debian) · [Windows'a kurulum](#windowsa-kurulum) · [Yazıcı](#fiş-yazıcısı) · [E-posta raporları](#e-posta-raporları)
+- [Ekranlar](#ekranlar) · [Özellikler](#özellikler) · [Nasıl çalışır](#nasıl-çalışır) · [Hızlı deneme](#hızlı-deneme-geliştirme)
+- Kurulum: [Debian](#restoran-bilgisayarına-kurulum-debian) · [Windows](#windowsa-kurulum) · [Yazıcı](#fiş-yazıcısı) · [E-posta raporları](#e-posta-raporları) · [Trendyol Yemek](#trendyol-yemek-uber-eats-trendyol-go)
 - [Yedekleme](#yedekleme-ve-geri-yükleme) · [Kaldırma](#kaldırma) · [Güvenlik](#güvenlik-notları) · [Geliştirme](#geliştirme) · [Yol haritası](#yol-haritası)
+
+## Ekranlar
+
+**Adisyon.** Kategoriye dokunup ürünü ekleyin; sağda adisyon, notlar ("Acılı"), ikram ve iptal. Tükenen ürün seçilemez.
+
+![Adisyon ekranı: ürünler solda, adisyon sağda](docs/ekranlar/adisyon.png)
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/ekranlar/secenek.png" alt="Ürün seçenekleri penceresi"></td>
+    <td width="50%"><img src="docs/ekranlar/odeme.png" alt="Ödeme al penceresi"></td>
+  </tr>
+  <tr>
+    <td><b>Ürün seçenekleri.</b> Porsiyon zorunlu, yanında isteğe bağlı ve çoklu; fiyat farkı kendiliğinden eklenir.</td>
+    <td><b>Ödeme.</b> Nakit, kart, IBAN veya borca yaz; 1/2, 1/3 bölme ve para üstü hesabı.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/ekranlar/bolme.png" alt="Ürüne göre hesap bölme"></td>
+    <td><img src="docs/ekranlar/rapor.png" alt="Gün sonu raporu"></td>
+  </tr>
+  <tr>
+    <td><b>Ürüne göre öde.</b> Her misafir kendi yediğini öder; kalan ürünler masada kalır.</td>
+    <td><b>Gün sonu.</b> Ödeme türlerine göre ciro, kasada olması gereken nakit, en çok satanlar.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/ekranlar/finans.png" alt="Finans: müşteri ve tedarikçi cari hesapları"></td>
+    <td><img src="docs/ekranlar/sistem.png" alt="Ayarlar, Sistem: ön kontroller"></td>
+  </tr>
+  <tr>
+    <td><b>Finans.</b> Veresiye müşteriler ve tedarikçiler: borç, tahsilat, bakiye.</td>
+    <td><b>Sistem.</b> Veritabanı, disk, yazıcılar, e-posta ve yedek tek sayfada ✔ / ! / ✘.</td>
+  </tr>
+</table>
+
+**Telefonda.** Aynı uygulama telefona göre düzenlenir: alttan menü, büyük dokunma alanları, PIN ile hızlı giriş.
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/ekranlar/giris-mobil.png" alt="Telefonda giriş ekranı"></td>
+    <td width="33%"><img src="docs/ekranlar/masalar-mobil.png" alt="Telefonda masa planı"></td>
+    <td width="33%"><img src="docs/ekranlar/adisyon-mobil.png" alt="Telefonda adisyon"></td>
+  </tr>
+</table>
+
+<sub>Ekranlardaki menü, masalar ve tutarlar örnek veridir.</sub>
 
 ## Özellikler
 
@@ -287,14 +341,15 @@ Kaldırma, kurulumun yaptığı her şeyi geri alır (servis, zamanlayıcı, uyu
 
 - Sistem **yerel ağ için** tasarlandı. Port 5000'i internete açmayın. Uzaktan erişim için VPN (örn. Tailscale) veya uzak masaüstü kullanın.
 - PIN'ler düz metin saklanmaz (PBKDF2-SHA256, tuzlu). Giriş çerezi `HttpOnly` ve `SameSite=Strict`'tir.
-- SMTP şifresi, uygulamanın e-postayı gönderebilmesi için veritabanında **düz metin** saklanır (hash'lenemez, uygulamanın kendisi kullanır). Veri klasörü yalnızca servis kullanıcısına açıktır (`700`); yine de bu iş için ayrılmış bir posta hesabı kullanın.
-- Servis ayrıcalıksız `restoran` kullanıcısıyla, `NoNewPrivileges` ve `ProtectSystem=strict` ile çalışır.
+- SMTP şifresi, uygulamanın e-postayı gönderebilmesi için veritabanında **düz metin** saklanır (hash'lenemez, uygulamanın kendisi kullanır). Veri klasörü yalnızca servis hesabına (ve Windows'ta yöneticilere) açıktır; yine de bu iş için ayrılmış bir posta hesabı kullanın.
+- Linux'ta servis ayrıcalıksız `restoran` kullanıcısıyla, `NoNewPrivileges` ve `ProtectSystem=strict` ile çalışır.
+  Windows'ta kendine özel `NT SERVICE\Restoran` hesabıyla çalışır; veri klasörüne yalnızca SİSTEM, Yöneticiler ve servis erişir.
 - Bir güvenlik açığı bulursanız lütfen herkese açık issue yerine GitHub profilimdeki iletişim yoluyla bildirin.
 
 ## Geliştirme
 
 ```bash
-dotnet test                                   # 95 test: iş kuralları, uçtan uca API akışı, yazıcı ve e-posta taklitleriyle
+dotnet test                                   # 98 test: iş kuralları, uçtan uca API akışı, yazıcı ve e-posta taklitleriyle
 cd web && npm run lint && npx tsc -b          # arayüz denetimi
 dotnet ef migrations add <Ad> -p src/Restoran.Api -o Data/Migrations   # model değişince
 ```
@@ -311,7 +366,8 @@ web/src/
   components/  ui/ = shadcn/ui bileşenleri, ResponsiveDialog (PC'de pencere, telefonda alttan panel)
 deploy/        paketle.sh, kur.sh, guncelle.sh, kaldir.sh, yedekle.sh, bulut-kur.sh
 deploy/windows kur / guncelle / kaldir / yedekle / bulut-kur .ps1, ortak.ps1, calistir.cmd (UTF-8 BOM'lu kalmalı)
-tests/         OrderTests, OrderFlowTests, PrintingTests, RoleAndFinanceTests, ReportingTests
+tests/         OrderTests, OrderFlowTests, PrintingTests, RoleAndFinanceTests, ReportingTests, BackupCommandTests
+docs/ekranlar README ekran görüntüleri
 ```
 
 **Teknoloji:** ASP.NET Core 10 (Minimal API) · EF Core + SQLite (WAL) · MailKit · React 19 · Vite · TypeScript · Tailwind CSS 4 · shadcn/ui · TanStack Query · xUnit.
