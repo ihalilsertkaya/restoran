@@ -9,6 +9,7 @@ Aylık abonelik yok, internet kesilince restoran durmaz, tüm veri sizin bilgisa
 ![React 19](https://img.shields.io/badge/React-19-61DAFB)
 ![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57)
 ![Debian](https://img.shields.io/badge/Debian-A81D33?logo=debian&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows-0078D4?logo=windows&logoColor=white)
 ![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-green)
 
 > *English:* a self-hosted, offline-first point-of-sale for a single restaurant (table orders, kitchen & receipt printing on
@@ -18,7 +19,7 @@ Aylık abonelik yok, internet kesilince restoran durmaz, tüm veri sizin bilgisa
 ## İçindekiler
 
 - [Özellikler](#özellikler) · [Nasıl çalışır](#nasıl-çalışır) · [Hızlı deneme](#hızlı-deneme-geliştirme)
-- [Restoran bilgisayarına kurulum](#restoran-bilgisayarına-kurulum-debian) · [Yazıcı](#fiş-yazıcısı) · [E-posta raporları](#e-posta-raporları)
+- [Restoran bilgisayarına kurulum](#restoran-bilgisayarına-kurulum-debian) · [Windows'a kurulum](#windowsa-kurulum) · [Yazıcı](#fiş-yazıcısı) · [E-posta raporları](#e-posta-raporları)
 - [Yedekleme](#yedekleme-ve-geri-yükleme) · [Kaldırma](#kaldırma) · [Güvenlik](#güvenlik-notları) · [Geliştirme](#geliştirme) · [Yol haritası](#yol-haritası)
 
 ## Özellikler
@@ -50,7 +51,7 @@ Aylık abonelik yok, internet kesilince restoran durmaz, tüm veri sizin bilgisa
 ## Nasıl çalışır
 
 ```
- Telefon / Tablet / PC  ──Wi‑Fi──►  Restoran bilgisayarı (Debian)
+ Telefon / Tablet / PC  ──Wi‑Fi──►  Restoran bilgisayarı (Debian veya Windows)
    (tarayıcıda açılır)               ├─ Restoran servisi  (ASP.NET Core + SQLite, port 5000)
                                      ├─ Fiş yazıcısı  ◄── TCP 9100 (ESC/POS)
                                      ├─ Mutfak yazıcısı ◄── TCP 9100 (isteğe bağlı)
@@ -87,6 +88,7 @@ Tarayıcıda **http://localhost:5173** açılır. Geliştirme ortamında boş ve
 ## Restoran bilgisayarına kurulum (Debian)
 
 Kurulum betikleri **Debian** (ve Ubuntu) için hazırlandı; 7/24 açık duracak sade bir bilgisayar yeterlidir.
+Restoranda Windows kasa bilgisayarı varsa ona da kurulabilir: [Windows'a kurulum](#windowsa-kurulum).
 Hedef bilgisayara .NET, Node ya da kaynak kod kurmanız gerekmez.
 
 **1. Paketi hazırlayın** (geliştirme bilgisayarında):
@@ -136,6 +138,74 @@ Veritabanına ve görsellere dokunulmaz; veritabanı şeması uygulama açılır
 
 **Durum kontrolü:** uygulamada **Ayarlar → Sistem** sayfası veritabanı, disk, saat dilimi, yazıcılar, e-posta ve yedeği ✔ / ! / ✘ olarak gösterir.
 Servis günlüğü: `journalctl -u restoran -e`.
+
+## Windows'a kurulum
+
+Restoranda zaten bir **Windows kasa bilgisayarı** varsa ayrı bir bilgisayar gerekmez: sistem o bilgisayara Windows servisi olarak kurulur.
+Kasa programı / tarayıcı kullanılmaya devam eder; adisyon sistemi arka planda çalışır (yaklaşık 150–220 MB bellek, 120 MB disk).
+
+**Gerekenler:** Windows 10 (1607 veya üstü) ya da Windows 11, 64-bit Intel/AMD işlemci, yönetici hesabı.
+.NET, Node veya başka bir program kurmanız gerekmez. Yazıcı ağ üzerinden (ESC/POS, port 9100) bağlanır; USB yazıcı desteklenmez.
+
+**1. Paketi hazırlayın** (geliştirme bilgisayarında, Linux):
+
+```bash
+./deploy/paketle.sh win-x64
+```
+
+Testleri çalıştırır ve `dist/restoran-<sürüm>-win-x64.zip` üretir.
+
+**2. Kasa bilgisayarında kurun:** zip dosyasına sağ tıklayıp **Tümünü ayıkla** deyin, açılan klasördeki **`kur.cmd`** dosyasına çift tıklayın.
+Windows yönetici izni sorar; kurulum Linux'taki gibi adım adım ilerler ve her adımı `[OK]` / `[X]` olarak gösterir.
+Hata alan adım, sebebi giderildikten sonra tek başına tekrar denenebilir (komut satırından, paket klasöründe):
+
+```bat
+kur.cmd -Sadece servis
+kur.cmd -Liste
+kur.cmd -UykuAtla          :: uyku ayarlarına dokunmadan kurar
+```
+
+Kurulum şunları yapar:
+
+| | |
+|---|---|
+| Uygulama | `C:\Program Files\Restoran\releases\<sürüm>`; çalışan sürüm `C:\Program Files\Restoran\current` bağlantısıdır |
+| Veri | `C:\ProgramData\Restoran\data` (veritabanı, görseller) ve `\yedek`. Klasöre yalnızca SİSTEM, Yöneticiler ve servis erişebilir |
+| Servis | `Restoran` adlı Windows servisi: açılışta kendiliğinden başlar, çökerse yeniden başlar. Kendine özel `NT SERVICE\Restoran` hesabıyla çalışır (yönetici değildir) |
+| Güvenlik duvarı | Port 5000'e **yalnızca yerel ağdan** (tabletler, telefonlar) gelen bağlantıya izin verir |
+| Uyku | Prizdeyken uyku / hazırda bekletme kapatılır, dizüstünde kapak kapanınca bir şey yapılmaz (`-UykuAtla` ile atlanır; kaldırınca eski ayar geri gelir) |
+| Gece yedeği | Görev Zamanlayıcı'da `Restoran Yedek` görevi: her gece 04:30, son 14 yedek. Bilgisayar o saatte kapalıysa açılınca alınır |
+
+Bittiğinde tabletler için adresi yazar: `http://<bilgisayar-ip>:5000`. Kasa bilgisayarının kendisinden: `http://localhost:5000`.
+Kasa bilgisayarına modemden **sabit IP** verin. Bu bilgisayar kapalıyken tabletler çalışmaz; gün boyu açık kalmalıdır.
+Ayrı bir antivirüs/güvenlik duvarı programı varsa 5000 portuna orada da izin vermek gerekebilir.
+
+**Güncelleme:** yeni paketin zip'ini çıkarıp klasördeki **`guncelle.cmd`** dosyasına çift tıklayın. Linux'taki gibi önce yedek alır,
+yeni sürümü yan klasöre koyar, servisi geçirip sağlık kontrolü yapar; yeni sürüm açılmazsa **otomatik olarak eski sürüme döner**.
+
+**Durum ve günlük:** uygulamada **Ayarlar → Sistem**. Servis günlüğü: Olay Görüntüleyicisi → Windows Günlükleri → Uygulama (kaynak `Restoran.Api`).
+
+**Yedek:** elle yedek almak için Görev Zamanlayıcı'da `Restoran Yedek` görevini çalıştırın (veya yönetici PowerShell'de
+`Start-ScheduledTask -TaskName 'Restoran Yedek'`). Arşiv Linux'takiyle aynı biçimdedir (`yedek-<tarih>.tar.gz`); sonuçlar
+`C:\ProgramData\Restoran\yedek.log` dosyasına yazılır. Buluta da almak için `C:\Program Files\Restoran\bulut-kur.cmd`
+(rclone'u resmi siteden indirmeyi önerir; `-Durum` ve `-Kapat` seçenekleri Linux'taki gibidir).
+
+Geri yükleme (yönetici PowerShell; Windows 10'da `tar` hazır gelir):
+
+```powershell
+Stop-Service Restoran
+Remove-Item C:\ProgramData\Restoran\data\restoran.db*
+tar -xzf C:\ProgramData\Restoran\yedek\yedek-XXXX.tar.gz -C C:\ProgramData\Restoran\data
+Start-Service Restoran
+```
+
+**Kaldırma** (paket klasöründe):
+
+```bat
+kaldir.cmd -Deneme         :: hiçbir şey yapmaz, neleri kaldıracağını gösterir
+kaldir.cmd                 :: servisi, görevi, güvenlik duvarı kuralını ve uygulamayı kaldırır, VERİYİ KORUR
+kaldir.cmd -VeriyiDeSil    :: veritabanı, görseller ve yedekler dahil her şeyi siler (SIL yazmanızı ister)
+```
 
 ## Trendyol Yemek (Uber Eats Trendyol Go)
 
@@ -240,6 +310,7 @@ web/src/
   pages/       Masalar, Adisyon, Menü ve Masalar, Gün Sonu, Finans, Ayarlar
   components/  ui/ = shadcn/ui bileşenleri, ResponsiveDialog (PC'de pencere, telefonda alttan panel)
 deploy/        paketle.sh, kur.sh, guncelle.sh, kaldir.sh, yedekle.sh, bulut-kur.sh
+deploy/windows kur / guncelle / kaldir / yedekle / bulut-kur .ps1, ortak.ps1, calistir.cmd (UTF-8 BOM'lu kalmalı)
 tests/         OrderTests, OrderFlowTests, PrintingTests, RoleAndFinanceTests, ReportingTests
 ```
 

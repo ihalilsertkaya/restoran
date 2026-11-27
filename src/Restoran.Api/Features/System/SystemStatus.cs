@@ -90,7 +90,9 @@ public static class SystemStatusEndpoints
         const string id = "disk", title = "Disk alanı";
         try
         {
-            var free = new DriveInfo(directory ?? "/").AvailableFreeSpace;
+            // Windows'ta sürücü kökü (C:\\), Linux'ta klasörün kendisi verilir (statvfs bağlı olduğu diski bulur).
+            var path = directory ?? (OperatingSystem.IsWindows() ? AppContext.BaseDirectory : "/");
+            var free = new DriveInfo(OperatingSystem.IsWindows() ? Path.GetPathRoot(path)! : path).AvailableFreeSpace;
             var detail = $"{free / 1024.0 / 1024 / 1024:N1} GB boş";
             return free switch
             {
@@ -194,18 +196,30 @@ public static class SystemStatusEndpoints
         return age > MaxBackupAge ? new(id, title, CheckState.Error, detail) : new(id, title, CheckState.Ok, detail);
     }
 
-    /// <summary>Yedekleme betiği (yedekle.sh) bulut kopyasının sonucunu <c>.bulut-durum</c> dosyasına yazar: "ok|zaman" veya "hata|zaman|sebep".</summary>
+    /// <summary>Kullanıcıya gösterilen komutlar kurulu olduğu sisteme göre (Linux: systemd betikleri, Windows: PowerShell).</summary>
+    private static class Hint
+    {
+        public static string CloudSetup => OperatingSystem.IsWindows()
+            ? @"C:\Program Files\Restoran\bulut-kur.cmd dosyasını çalıştırın"
+            : "kurulum klasöründe: sudo ./bulut-kur.sh";
+
+        public static string RunBackup => OperatingSystem.IsWindows()
+            ? "Görev Zamanlayıcı'da 'Restoran Yedek' görevini çalıştırın"
+            : "sudo systemctl start restoran-yedek";
+    }
+
+    /// <summary>Yedekleme betiği (yedekle.sh / yedekle.ps1) bulut kopyasının sonucunu <c>.bulut-durum</c> dosyasına yazar: "ok|zaman" veya "hata|zaman|sebep".</summary>
     private static StatusCheck CloudBackup(string? directory, TimeProvider clock)
     {
         const string id = "cloud-backup", title = "Bulut yedeği";
         var file = string.IsNullOrWhiteSpace(directory) ? null : Path.Combine(directory, ".bulut-durum");
         if (file is null || !File.Exists(file))
-            return new(id, title, CheckState.Warning, "Ayarlanmamış. Yedeği buluta da almak için kurulum klasöründe: sudo ./bulut-kur.sh");
+            return new(id, title, CheckState.Warning, $"Ayarlanmamış. Yedeği buluta da almak için {Hint.CloudSetup}");
 
         var parts = File.ReadAllText(file).Trim().Split('|');
         if (parts.Length < 2 || !DateTimeOffset.TryParse(parts[1], CultureInfo.InvariantCulture,
                 DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var when))
-            return new(id, title, CheckState.Error, "Durum dosyası okunamadı. Yedeği elle çalıştırın: sudo systemctl start restoran-yedek");
+            return new(id, title, CheckState.Error, $"Durum dosyası okunamadı. Yedeği elle çalıştırın: {Hint.RunBackup}");
 
         var local = LocalTime.FromUtc(when.UtcDateTime).ToString("dd.MM.yyyy HH:mm");
         if (parts[0] != "ok")

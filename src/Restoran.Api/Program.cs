@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Restoran.Api.Common;
@@ -14,9 +15,33 @@ using Restoran.Api.Features.System;
 using Restoran.Api.Features.Trendyol;
 using Restoran.Api.Features.Tables;
 using Restoran.Api.Features.Users;
+using Microsoft.Extensions.Hosting.WindowsServices;
 using Scalar.AspNetCore;
 
-var builder = WebApplication.CreateBuilder(args);
+// Komut satırından yedek (Windows'ta gece yedeği bunu çağırır): Restoran.Api yedekle --veri ... --hedef ...
+if (args is [BackupCommand.Name, ..])
+{
+    Environment.ExitCode = BackupCommand.Run(args[1..], Console.Out, Console.Error);
+    return;
+}
+
+// Windows servisi olarak çalışırken çalışma klasörü C:\Windows\System32 olur; arayüz dosyaları (wwwroot) ve
+// appsettings.json uygulamanın kendi klasöründen okunsun. Linux'ta ve geliştirmede hiçbir şey değişmez.
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    ContentRootPath = WindowsServiceHelpers.IsWindowsService() ? AppContext.BaseDirectory : null,
+});
+builder.Services.AddWindowsService(options => options.ServiceName = "Restoran");
+
+// Oturum çerezlerinin anahtarı. Linux'ta servis kullanıcısının ev klasöründe (/var/lib/restoran/.aspnet) kendiliğinden
+// saklanır; Windows kurulumu veri klasörünü bu ayarla verir ki servis yeniden başlayınca herkes çıkış yapmış olmasın.
+if (builder.Configuration["DataProtection:KeysDir"] is { Length: > 0 } keysDir)
+{
+    var dataProtection = builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(keysDir));
+    if (OperatingSystem.IsWindows())
+        dataProtection.ProtectKeysWithDpapi(protectToLocalMachine: true);
+}
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Default")));
