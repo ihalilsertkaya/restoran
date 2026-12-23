@@ -21,12 +21,13 @@ public static class PrintingEndpoints
 
         // Mutfak modu: herkes okur (garson ekranı buna göre davranır), yalnızca yönetici değiştirir.
         api.MapGet("/settings/kitchen", async (AppDbContext db, CancellationToken ct) =>
-            TypedResults.Ok(new KitchenSettings(await KitchenSettings.LoadModeAsync(db, ct)))).WithTags("Yazıcı");
+            TypedResults.Ok(new KitchenSettings(await KitchenSettings.LoadModeAsync(db, ct), await KitchenSettings.LoadOutputAsync(db, ct)))).WithTags("Yazıcı");
         api.MapPut("/settings/kitchen", async (KitchenSettings request, AppDbContext db, CancellationToken ct) =>
         {
-            if (!Enum.IsDefined(request.Mode))
+            if (!Enum.IsDefined(request.Mode) || !Enum.IsDefined(request.Output))
                 throw new DomainException("Geçersiz mutfak modu.");
             await KitchenSettings.SaveModeAsync(db, request.Mode, ct);
+            await KitchenSettings.SaveOutputAsync(db, request.Output, ct);
             return TypedResults.Ok(request);
         }).WithTags("Yazıcı").RequireAuthorization(Policies.Admin);
 
@@ -74,11 +75,7 @@ public static class PrintingEndpoints
                 return TypedResults.Ok(OrderResponse.From(order));
             }
 
-            var settings = await PrintSettings.LoadAsync(db, ct);
-            var ticket = Tickets.Kitchen(order, user.Identity?.Name, LocalTime.Now(clock), settings.Columns);
-            await PrinterClient.SendAsync(settings.Kitchen, "Mutfak yazıcısı", ticket, ct);
-
-            order.MarkSentToKitchen();
+            await KitchenDispatch.SendAsync(db, order, user.Identity?.Name, clock.GetUtcNow().UtcDateTime, insidePrinterLock: true, ct);
             await db.SaveChangesAsync(ct);
             return TypedResults.Ok(OrderResponse.From(order));
         }, ct);

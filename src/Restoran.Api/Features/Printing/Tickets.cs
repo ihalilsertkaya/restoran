@@ -11,7 +11,7 @@ public static class Tickets
 
     private static string Money(decimal value) => value.ToString("N2", Tr);
 
-    private static string Title(Order order) =>
+    internal static string Title(Order order) =>
         order.Table?.Name ?? (order.Channel == OrderChannel.Trendyol ? "TRENDYOL" : "PAKET") + $" #{order.Id}";
 
     /// <summary>

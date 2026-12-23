@@ -524,8 +524,11 @@ export interface PeriodReportResponse {
 /** Mutfak fişi: Kapalı (hiç basılmaz), Elle (Mutfağa gönder düğmesi), Otomatik (çıkarken / ödemede kendiliğinden). */
 export type KitchenMode = 'Off' | 'Manual' | 'Auto'
 
+export type KitchenOutput = 'Printer' | 'Screen' | 'Both'
+
 export interface KitchenSettings {
   mode: KitchenMode
+  output: KitchenOutput
 }
 
 export interface TrendyolHistoryResponse {
@@ -691,4 +694,15 @@ export interface RecipeLine {
   stockItemName: string
   unit: string
   quantity: number
+}
+
+export interface KitchenTicket {
+  id: number
+  orderId: number
+  title: string
+  createdAt: string
+  waiter: string | null
+  note: string | null
+  readyAt: string | null
+  lines: { quantity: number; productName: string; options: string | null; note: string | null }[]
 }

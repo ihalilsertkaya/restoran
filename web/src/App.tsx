@@ -1,11 +1,11 @@
-import { ChartColumn, Contact, LayoutGrid, Package, LogOut, ReceiptText, Settings, ShoppingBag, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react'
+import { ChartColumn, ChefHat, Contact, LayoutGrid, Package, LogOut, ReceiptText, Settings, ShoppingBag, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { NavLink, Route, Routes, useMatch } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { useTrendyolStatus } from './api/queries'
+import { useKitchenOutput, useTrendyolStatus } from './api/queries'
 import { AuthGate } from './auth'
 import { ROLE_LABELS, useAuth } from './auth-context'
 import CustomersPage from './pages/delivery/CustomersPage'
@@ -17,6 +17,7 @@ import ReportsPage from './pages/ReportsPage'
 import SalesPage from './pages/SalesPage'
 import SettingsPage from './pages/SettingsPage'
 import TablesPage from './pages/TablesPage'
+import KitchenDisplayPage from './pages/kitchen/KitchenDisplayPage'
 import QrMenuPage from './pages/qr/QrMenuPage'
 import StockPage from './pages/stock/StockPage'
 import TrendyolPage from './pages/trendyol/TrendyolPage'
@@ -25,6 +26,7 @@ type Access = 'all' | 'cashier' | 'admin'
 
 const NAV: { to: string; label: string; short: string; icon: LucideIcon; access: Access }[] = [
   { to: '/', label: 'Masalar', short: 'Masalar', icon: LayoutGrid, access: 'all' },
+  { to: '/kitchen', label: 'Mutfak', short: 'Mutfak', icon: ChefHat, access: 'all' },
   { to: '/trendyol', label: 'Trendyol', short: 'Trendyol', icon: ShoppingBag, access: 'cashier' },
   { to: '/finance', label: 'Finans', short: 'Finans', icon: Wallet, access: 'cashier' },
   { to: '/customers', label: 'Müşteriler', short: 'Müşteri', icon: Contact, access: 'cashier' },
@@ -96,7 +98,11 @@ function Shell() {
   const allowed = (access: Access) => access === 'all' || (access === 'cashier' ? auth.isCashier : auth.isAdmin)
   const trendyol = useTrendyolAlerts(auth.isCashier)
   // Trendyol menüsü sadece entegrasyon açıksa görünür; bekleyen sipariş sayısı rozet olarak gösterilir.
-  const nav = NAV.filter((item) => allowed(item.access) && (item.to !== '/trendyol' || trendyol.enabled)).map((item) => ({
+  const kitchenOutput = useKitchenOutput()
+  const usesKitchenScreen = kitchenOutput.data === 'Screen' || kitchenOutput.data === 'Both'
+  const nav = NAV.filter(
+    (item) => allowed(item.access) && (item.to !== '/trendyol' || trendyol.enabled) && (item.to !== '/kitchen' || usesKitchenScreen),
+  ).map((item) => ({
     ...item,
     badge: item.to === '/trendyol' ? trendyol.pending : 0,
   }))
@@ -147,6 +153,7 @@ function Shell() {
         <Routes>
           <Route path="/" element={<TablesPage />} />
           <Route path="/orders/:id" element={<OrderPage />} />
+          <Route path="/kitchen" element={<KitchenDisplayPage />} />
           <Route path="/trendyol" element={guard('cashier', <TrendyolPage />)} />
           <Route path="/finance" element={guard('cashier', <FinanceHub />)} />
           <Route path="/finance/:id" element={guard('cashier', <AccountPage />)} />

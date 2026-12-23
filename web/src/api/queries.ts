@@ -165,6 +165,15 @@ export const useKitchenMode = () =>
     select: (s) => s.mode,
   })
 
+/** Mutfak ekranı kullanılıyor mu (çıktı Ekran ya da İkisi). */
+export const useKitchenOutput = () =>
+  useQuery({
+    queryKey: keys.kitchen,
+    queryFn: () => api.get<KitchenSettings>('/settings/kitchen'),
+    staleTime: 60_000,
+    select: (s) => s.output,
+  })
+
 export const useTrendyolHistory = (from: string, to: string) =>
   useQuery({
     queryKey: [...keys.trendyol, 'history', from, to],

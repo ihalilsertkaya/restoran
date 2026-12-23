@@ -19,14 +19,7 @@ public static class KitchenPrinting
         }
         try
         {
-            var settings = await PrintSettings.LoadAsync(db, ct);
-            var ticket = Tickets.Kitchen(order, order.External?.Source, LocalTime.FromUtc(utcNow), settings.Columns);
-            await PrinterClient.ExclusiveAsync(async () =>
-            {
-                await PrinterClient.SendAsync(settings.Kitchen, "Mutfak yazıcısı", ticket, ct);
-                return true;
-            }, ct);
-            order.MarkSentToKitchen();
+            await KitchenDispatch.SendAsync(db, order, order.External?.Source, utcNow, insidePrinterLock: false, ct);
             return null;
         }
         catch (DomainException e)

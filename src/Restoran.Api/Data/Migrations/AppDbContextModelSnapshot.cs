@@ -426,6 +426,75 @@ namespace Restoran.Api.Data.Migrations
                     b.ToTable("ExternalOrders");
                 });
 
+            modelBuilder.Entity("Restoran.Api.Domain.KitchenTicket", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("ReadyAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Waiter")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("ReadyAt");
+
+                    b.ToTable("KitchenTickets");
+                });
+
+            modelBuilder.Entity("Restoran.Api.Domain.KitchenTicketLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("KitchenTicketId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Options")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KitchenTicketId");
+
+                    b.ToTable("KitchenTicketLine");
+                });
+
             modelBuilder.Entity("Restoran.Api.Domain.OptionGroup", b =>
                 {
                     b.Property<int>("Id")
@@ -958,6 +1027,15 @@ namespace Restoran.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Restoran.Api.Domain.KitchenTicketLine", b =>
+                {
+                    b.HasOne("Restoran.Api.Domain.KitchenTicket", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("KitchenTicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Restoran.Api.Domain.OptionGroup", b =>
                 {
                     b.HasOne("Restoran.Api.Domain.Product", null)
@@ -1073,6 +1151,11 @@ namespace Restoran.Api.Data.Migrations
             modelBuilder.Entity("Restoran.Api.Domain.Category", b =>
                 {
                     b.Navigation("Products");
+                });
+
+            modelBuilder.Entity("Restoran.Api.Domain.KitchenTicket", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("Restoran.Api.Domain.OptionGroup", b =>
