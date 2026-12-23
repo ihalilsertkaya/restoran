@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Restoran.Api.Domain;
+using Restoran.Api.Features.Stock;
 
 namespace Restoran.Api.Data;
 
@@ -22,6 +23,41 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<CashMovement> CashMovements => Set<CashMovement>();
     public DbSet<Expense> Expenses => Set<Expense>();
     public DbSet<StaffActivity> StaffActivities => Set<StaffActivity>();
+    public DbSet<StockItem> StockItems => Set<StockItem>();
+    public DbSet<RecipeLine> RecipeLines => Set<RecipeLine>();
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+
+    /// <summary>
+    /// Kapanmış adisyonda bir değişiklik kaydedilirken reçeteye göre stok tüketimi de aynı işlemde güncellenir
+    /// (yeni adisyonun Id'si ilk kayıtta oluştuğu için iki aşamalı, tek transaction).
+    /// </summary>
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken ct = default)
+    {
+        var touched = TouchedClosedOrders();
+        if (touched.Count == 0)
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, ct);
+
+        await using var transaction = Database.CurrentTransaction is null ? await Database.BeginTransactionAsync(ct) : null;
+        var result = await base.SaveChangesAsync(acceptAllChangesOnSuccess, ct);
+        await StockConsumption.SyncAsync(this, touched, DateTime.UtcNow, ct);
+        result += await base.SaveChangesAsync(acceptAllChangesOnSuccess, ct);
+        if (transaction is not null)
+            await transaction.CommitAsync(ct);
+        return result;
+    }
+
+    private List<Order> TouchedClosedOrders()
+    {
+        var changed = new HashSet<Order>();
+        foreach (var entry in ChangeTracker.Entries<Order>())
+            if (entry.State is EntityState.Added or EntityState.Modified)
+                changed.Add(entry.Entity);
+        foreach (var entry in ChangeTracker.Entries<OrderItem>())
+            if (entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
+                && Orders.Local.FirstOrDefault(o => o.Id == entry.Entity.OrderId) is { } owner)
+                changed.Add(owner);
+        return changed.Where(o => o.Status != OrderStatus.Open).ToList();
+    }
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Courier> Couriers => Set<Courier>();
     public DbSet<TrendyolProductMap> TrendyolProductMaps => Set<TrendyolProductMap>();
@@ -120,6 +156,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Note).HasMaxLength(300);
         });
         model.Entity<Courier>(e => e.Property(x => x.Phone).HasMaxLength(30));
+        model.Entity<StockItem>(e =>
+        {
+            e.Property(x => x.Unit).HasMaxLength(20);
+            e.Property(x => x.Quantity).HasPrecision(14, 3);
+            e.Property(x => x.MinQuantity).HasPrecision(14, 3);
+        });
+        model.Entity<RecipeLine>(e =>
+        {
+            e.HasIndex(x => new { x.ProductId, x.StockItemId }).IsUnique();
+            e.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.StockItem).WithMany().HasForeignKey(x => x.StockItemId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Quantity).HasPrecision(14, 4);
+        });
+        model.Entity<StockMovement>(e =>
+        {
+            e.HasIndex(x => new { x.StockItemId, x.At });
+            e.HasIndex(x => x.OrderId);
+            e.HasOne<StockItem>().WithMany().HasForeignKey(x => x.StockItemId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Quantity).HasPrecision(14, 3);
+        });
         model.Entity<StaffActivity>(e => { e.HasIndex(x => x.At); e.HasIndex(x => x.OrderId); });
         model.Entity<CashMovement>(e => e.Property(x => x.Reason).HasMaxLength(200));
         model.Entity<Expense>(e =>

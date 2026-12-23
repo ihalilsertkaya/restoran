@@ -8,6 +8,7 @@ import type {
   Category,
   Claim,
   DailyReport,
+  StockItem,
   Courier,
   StaffRow,
   CashSession,
@@ -153,6 +154,8 @@ export const useStaffReport = (from: string, to: string) =>
   })
 
 export const useCouriers = () => useQuery({ queryKey: ['couriers'], queryFn: () => api.get<Courier[]>('/couriers') })
+
+export const useStock = (enabled = true) => useQuery({ queryKey: ['stock'], queryFn: () => api.get<StockItem[]>('/stock'), enabled })
 
 export const useKitchenMode = () =>
   useQuery({

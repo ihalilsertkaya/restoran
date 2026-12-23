@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Camera, ImageIcon, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import { toast } from 'sonner'
+import { RecipeEditor } from '../stock/RecipeEditor'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ResponsiveDialog } from '@/components/ResponsiveDialog'
 import { Button } from '@/components/ui/button'
@@ -170,6 +171,8 @@ function ProductForm({
       </div>
 
       <OptionsEditor groups={groups} onChange={setGroups} />
+
+      {product && <RecipeEditor productId={product.id} />}
 
       <label className="flex items-center justify-between rounded-xl border px-4 py-3">
         <span>

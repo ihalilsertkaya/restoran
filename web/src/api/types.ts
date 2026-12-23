@@ -661,3 +661,34 @@ export interface Courier {
   phone: string | null
   isActive: boolean
 }
+
+export type StockMovementKind = 'Purchase' | 'Sale' | 'Waste' | 'Count'
+
+export interface StockItem {
+  id: number
+  name: string
+  unit: string
+  quantity: number
+  minQuantity: number
+  isActive: boolean
+  isLow: boolean
+  /** Reçetesinde bu malzeme olan ürün sayısı. */
+  productCount: number
+}
+
+export interface StockMovement {
+  id: number
+  at: string
+  kind: StockMovementKind
+  quantity: number
+  orderId: number | null
+  note: string | null
+  user: string | null
+}
+
+export interface RecipeLine {
+  stockItemId: number
+  stockItemName: string
+  unit: string
+  quantity: number
+}

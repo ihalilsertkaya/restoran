@@ -1,4 +1,4 @@
-import { ChartColumn, Contact, LayoutGrid, LogOut, ReceiptText, Settings, ShoppingBag, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react'
+import { ChartColumn, Contact, LayoutGrid, Package, LogOut, ReceiptText, Settings, ShoppingBag, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { NavLink, Route, Routes, useMatch } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -17,6 +17,7 @@ import ReportsPage from './pages/ReportsPage'
 import SalesPage from './pages/SalesPage'
 import SettingsPage from './pages/SettingsPage'
 import TablesPage from './pages/TablesPage'
+import StockPage from './pages/stock/StockPage'
 import TrendyolPage from './pages/trendyol/TrendyolPage'
 
 type Access = 'all' | 'cashier' | 'admin'
@@ -26,6 +27,7 @@ const NAV: { to: string; label: string; short: string; icon: LucideIcon; access:
   { to: '/trendyol', label: 'Trendyol', short: 'Trendyol', icon: ShoppingBag, access: 'cashier' },
   { to: '/finance', label: 'Finans', short: 'Finans', icon: Wallet, access: 'cashier' },
   { to: '/customers', label: 'Müşteriler', short: 'Müşteri', icon: Contact, access: 'cashier' },
+  { to: '/stock', label: 'Stok', short: 'Stok', icon: Package, access: 'cashier' },
   { to: '/sales', label: 'Satışlar', short: 'Satışlar', icon: ReceiptText, access: 'cashier' },
   { to: '/report', label: 'Raporlar', short: 'Raporlar', icon: ChartColumn, access: 'cashier' },
   { to: '/menu', label: 'Menü ve Masalar', short: 'Menü', icon: UtensilsCrossed, access: 'admin' },
@@ -102,25 +104,26 @@ function Shell() {
   return (
     <>
       {!isOrderScreen && (
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-6 border-b bg-card px-4">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-card px-4">
           <span className="flex items-center gap-2 font-semibold">
             <UtensilsCrossed className="size-5 text-primary" /> Restoran
           </span>
-          <nav className="hidden flex-1 gap-1 sm:flex">
-            {nav.map(({ to, label, icon: Icon, badge }) => (
+          <nav className="no-scrollbar hidden min-w-0 flex-1 gap-1 overflow-x-auto sm:flex">
+            {nav.map(({ to, label, short, icon: Icon, badge }) => (
               <NavLink
                 key={to}
                 to={to}
                 end={to === '/'}
                 className={({ isActive }) =>
                   cn(
-                    'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground',
+                    'flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground',
                     isActive && 'bg-muted text-foreground',
                   )
                 }
               >
                 <Icon className="size-4" />
-                {label}
+                <span className="2xl:hidden">{short}</span>
+                <span className="hidden 2xl:inline">{label}</span>
                 {badge > 0 && <span className="rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground">{badge}</span>}
               </NavLink>
             ))}
@@ -145,6 +148,7 @@ function Shell() {
           <Route path="/finance" element={guard('cashier', <FinanceHub />)} />
           <Route path="/finance/:id" element={guard('cashier', <AccountPage />)} />
           <Route path="/customers" element={guard('cashier', <CustomersPage />)} />
+          <Route path="/stock" element={guard('cashier', <StockPage />)} />
           <Route path="/sales" element={guard('cashier', <SalesPage />)} />
           <Route path="/report" element={guard('cashier', <ReportsPage />)} />
           <Route path="/menu" element={guard('admin', <ManagePage />)} />
@@ -156,8 +160,7 @@ function Shell() {
       {/* Telefonda menü alt çubukta durur (garsonda tek sayfa olduğu için gösterilmez). */}
       {!isOrderScreen && nav.length > 1 && (
         <nav
-          className="pb-safe fixed inset-x-0 bottom-0 z-30 grid border-t bg-card pt-2 sm:hidden"
-          style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}
+          className="pb-safe no-scrollbar fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t bg-card pt-2 sm:hidden"
         >
           {nav.map(({ to, short, icon: Icon, badge }) => (
             <NavLink
@@ -165,7 +168,7 @@ function Shell() {
               to={to}
               end={to === '/'}
               className={({ isActive }) =>
-                cn('relative flex flex-col items-center gap-1 text-[11px] font-medium text-muted-foreground', isActive && 'text-primary')
+                cn('relative flex min-w-16 flex-1 shrink-0 flex-col items-center gap-1 text-[11px] font-medium text-muted-foreground', isActive && 'text-primary')
               }
             >
               <Icon className="size-5" />
