@@ -352,6 +352,45 @@ public class TrendyolFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>, 
     }
 
     [Fact]
+    public async Task History_lists_orders_of_the_chosen_days_including_finished_ones()
+    {
+        var order = await ImportAsync(FakeTrendyolApi.Pack(NewId()));
+        var today = DateOnly.FromDateTime(Restoran.Api.Common.LocalTime.FromUtc(DateTime.UtcNow));
+
+        var history = await _cashier.GetFromJsonAsync<TrendyolHistoryResponse>(
+            $"/api/trendyol/orders/history?from={today.AddDays(-2):yyyy-MM-dd}&to={today:yyyy-MM-dd}", OrderFlowTests.Json);
+        var row = Assert.Single(history!.Orders, o => o.PackageId == order.PackageId);
+        Assert.Equal(order.Total, row.Total);
+        Assert.False(history.Truncated);
+
+        var yesterday = await _cashier.GetFromJsonAsync<TrendyolHistoryResponse>(
+            $"/api/trendyol/orders/history?from={today.AddDays(-1):yyyy-MM-dd}&to={today.AddDays(-1):yyyy-MM-dd}", OrderFlowTests.Json);
+        Assert.DoesNotContain(yesterday!.Orders, o => o.PackageId == order.PackageId);
+
+        var bad = await _cashier.GetAsync($"/api/trendyol/orders/history?from={today:yyyy-MM-dd}&to={today.AddDays(-1):yyyy-MM-dd}");
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+    }
+
+    [Fact]
+    public async Task Accept_prints_nothing_when_the_kitchen_ticket_is_off()
+    {
+        await ConfigurePrinterAsync();
+        (await _admin.PutAsJsonAsync("/api/settings/kitchen", new { mode = "Off" })).EnsureSuccessStatusCode();
+        try
+        {
+            var order = await ImportAsync(FakeTrendyolApi.Pack(NewId()));
+            (await PostAsync($"/api/trendyol/orders/{order.OrderId}/accept")).EnsureSuccessStatusCode();
+            await Task.Delay(300);
+            Assert.False(_printer.HasPendingTickets);
+            Assert.Equal("Picking", (await FindOrderAsync(order.PackageId)).Status);
+        }
+        finally
+        {
+            (await _admin.PutAsJsonAsync("/api/settings/kitchen", new { mode = "Manual" })).EnsureSuccessStatusCode();
+        }
+    }
+
+    [Fact]
     public async Task Accept_still_succeeds_when_the_printer_is_unreachable_and_says_so()
     {
         var closedPort = _printer.Port;

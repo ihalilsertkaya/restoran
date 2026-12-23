@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Restoran.Api.Common;
 using Restoran.Api.Data;
 using Restoran.Api.Domain;
+using Restoran.Api.Features.Printing;
 
 namespace Restoran.Api.Features.Orders;
 
@@ -218,6 +219,7 @@ public static class OrderEndpoints
             return TypedResults.NotFound();
 
         change(order);
+        await KitchenSettings.ApplyAsync(db, order, ct);
         await db.SaveChangesAsync(ct);
 
         return TypedResults.Ok(OrderResponse.From(order));

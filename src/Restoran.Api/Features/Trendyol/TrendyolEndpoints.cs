@@ -41,6 +41,8 @@ public record ReviewResponse(
 /// <summary>Trendyol'da çalışmayan servisler (Uber Eats geçişi) için "kullanılamıyor" yanıtı.</summary>
 public record RemoteList<T>(bool Available, IReadOnlyList<T> Items, string? Message);
 
+public record TrendyolHistoryResponse(IReadOnlyList<TrendyolOrderResponse> Orders, bool Truncated);
+
 public static class TrendyolEndpoints
 {
     /// <summary>Müşteriye reddedilen iadeler için nedenler (dokümandan).</summary>
@@ -67,6 +69,7 @@ public static class TrendyolEndpoints
         var g = api.MapGroup("/trendyol").WithTags("Trendyol").RequireAuthorization(Policies.Cashier);
         g.MapGet("/status", GetStatus);
         g.MapGet("/orders", GetOrders);
+        g.MapGet("/orders/history", GetHistory);
         g.MapGet("/reject-reasons", () => TypedResults.Ok(TrendyolOrders.RejectReasons.Select(r => new { id = r.Key, name = r.Value })));
         g.MapPost("/sync", Sync);
         g.MapPost("/orders/{id:int}/accept", AcceptOrder);
@@ -139,6 +142,26 @@ public static class TrendyolEndpoints
             .Take(150)
             .ToListAsync(ct);
         return TypedResults.Ok(orders.Select(ToResponse).ToList());
+    }
+
+    /// <summary>Geçmiş siparişler: [from, to] günleri arasında (Türkiye saati) gelenler, en yeni önce. En fazla 1 yıl, 1000 sipariş.</summary>
+    private static async Task<Results<Ok<TrendyolHistoryResponse>, ValidationProblem>> GetHistory(
+        DateOnly from, DateOnly to, AppDbContext db, CancellationToken ct)
+    {
+        if (to < from || to.DayNumber - from.DayNumber > 366)
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["to"] = ["Tarih aralığı geçersiz (en fazla 1 yıl)."] });
+
+        var start = TimeZoneInfo.ConvertTimeToUtc(from.ToDateTime(TimeOnly.MinValue), LocalTime.Zone);
+        var end = TimeZoneInfo.ConvertTimeToUtc(to.AddDays(1).ToDateTime(TimeOnly.MinValue), LocalTime.Zone);
+        const int max = 1000;
+        var orders = await TrendyolOrders.Query(db).AsNoTracking()
+            .Where(o => o.External != null && o.External.Source == ExternalOrder.Trendyol
+                        && o.External.ReceivedAt >= start && o.External.ReceivedAt < end)
+            .OrderByDescending(o => o.External!.ReceivedAt)
+            .Take(max + 1)
+            .ToListAsync(ct);
+        var rows = orders.Take(max).Select(ToResponse).ToList();
+        return TypedResults.Ok(new TrendyolHistoryResponse(rows, orders.Count > max));
     }
 
     private static TrendyolOrderResponse ToResponse(Order o)

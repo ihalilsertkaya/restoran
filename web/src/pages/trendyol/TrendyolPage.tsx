@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useTrendyolStatus } from '../../api/queries'
 import { useAuth } from '../../auth-context'
 import TrendyolClaims from './TrendyolClaims'
+import TrendyolHistory from './TrendyolHistory'
 import TrendyolMenu from './TrendyolMenu'
 import TrendyolOrders from './TrendyolOrders'
 import TrendyolRestaurant from './TrendyolRestaurant'
@@ -35,6 +36,9 @@ export default function TrendyolPage() {
         <TabsTrigger value="orders" className="px-4 text-base">
           Siparişler{status.data && status.data.pendingCount > 0 ? ` (${status.data.pendingCount})` : ''}
         </TabsTrigger>
+        <TabsTrigger value="history" className="px-4 text-base">
+          Geçmiş
+        </TabsTrigger>
         <TabsTrigger value="claims" className="px-4 text-base">
           İadeler
         </TabsTrigger>
@@ -52,6 +56,9 @@ export default function TrendyolPage() {
       </TabsList>
       <TabsContent value="orders">
         <TrendyolOrders />
+      </TabsContent>
+      <TabsContent value="history">
+        <TrendyolHistory />
       </TabsContent>
       <TabsContent value="claims">
         <TrendyolClaims />

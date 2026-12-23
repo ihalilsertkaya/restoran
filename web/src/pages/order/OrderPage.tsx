@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useOrder } from '../../api/queries'
+import { useKitchenMode, useOrder } from '../../api/queries'
 import type { Order } from '../../api/types'
 import { formatMoney, formatTime, useMediaQuery } from '../../format'
 import { Bill } from './Bill'
@@ -39,6 +39,7 @@ export default function OrderPage() {
   const isWide = useMediaQuery('(min-width: 1024px)')
   const [dialog, setDialog] = useState<OrderDialog | null>(null)
   const kitchen = useSendToKitchen(id)
+  const kitchenMode = useKitchenMode()
 
   if (order.isPending) return <Skeleton className="m-4 h-[60dvh] rounded-xl" />
   if (order.isError) return <p className="p-4 text-destructive">Sipariş yüklenemedi: {order.error.message}</p>
@@ -48,8 +49,14 @@ export default function OrderPage() {
   const close = () => setDialog(null)
   const isOpen = (kind: OrderDialog['kind']) => dialog?.kind === kind
   const leave = () => navigate('/')
-  // Mutfağa bildirilmemiş değişiklik varken çıkılırsa önce sorulur.
-  const goBack = () => (o.hasKitchenChanges ? setDialog({ kind: 'leave' }) : leave())
+  // Mutfağa bildirilmemiş değişiklik varken çıkılırsa: Elle modda sorulur, Otomatik modda kendiliğinden gönderilir.
+  // (Kapalı modda sunucu değişiklikleri zaten bildirilmiş sayar.)
+  const goBack = () => {
+    if (!o.hasKitchenChanges) return leave()
+    // Fiş basılamazsa (yazıcı kapalı vb.) yine sorulur; garson göndermeden de çıkabilir.
+    if (kitchenMode.data === 'Auto') return kitchen.send(() => leave(), () => setDialog({ kind: 'leave' }))
+    setDialog({ kind: 'leave' })
+  }
 
   return (
     <div className={isWide ? '' : 'pb-24'}>

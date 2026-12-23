@@ -8,6 +8,8 @@ import type {
   Category,
   Claim,
   DailyReport,
+  KitchenSettings,
+  TrendyolHistoryResponse,
   PeriodReportResponse,
   DiscountKind,
   MailSettings,
@@ -48,6 +50,7 @@ export const keys = {
   account: (id: number) => ['accounts', 'detail', id] as const,
   users: ['users'] as const,
   printer: ['settings', 'printer'] as const,
+  kitchen: ['settings', 'kitchen'] as const,
   mail: ['settings', 'mail'] as const,
   quickNotes: ['settings', 'quick-notes'] as const,
   trendyol: ['trendyol'] as const,
@@ -119,6 +122,22 @@ export const useMailSettings = () =>
 /** Trendyol: bağlantı durumu ve bekleyen sipariş sayısı (uyarı sesi ve menü rozeti için sık yenilenir). */
 export const useTrendyolStatus = (enabled = true) =>
   useQuery({ queryKey: [...keys.trendyol, 'status'], queryFn: () => api.get<TrendyolStatus>('/trendyol/status'), refetchInterval: 8000, enabled })
+
+export const useKitchenMode = () =>
+  useQuery({
+    queryKey: keys.kitchen,
+    queryFn: () => api.get<KitchenSettings>('/settings/kitchen'),
+    staleTime: 60_000,
+    select: (s) => s.mode,
+  })
+
+export const useTrendyolHistory = (from: string, to: string) =>
+  useQuery({
+    queryKey: [...keys.trendyol, 'history', from, to],
+    queryFn: () => api.get<TrendyolHistoryResponse>(`/trendyol/orders/history?from=${from}&to=${to}`),
+    placeholderData: keepPreviousData,
+    enabled: !!from && !!to && from <= to,
+  })
 
 export const useTrendyolOrders = () =>
   useQuery({ queryKey: [...keys.trendyol, 'orders'], queryFn: () => api.get<TrendyolOrder[]>('/trendyol/orders'), refetchInterval: 5000 })

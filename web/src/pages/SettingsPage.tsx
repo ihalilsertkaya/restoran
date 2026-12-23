@@ -15,6 +15,7 @@ import { api } from '../api/client'
 import { keys, usePrintSettings, useUsers } from '../api/queries'
 import type { ManagedUser, PrintSettings, UserRole } from '../api/types'
 import { ROLE_LABELS } from '../auth-context'
+import KitchenModeCard from './settings/KitchenModeCard'
 import MailSection from './settings/MailSection'
 import NotesSection from './settings/NotesSection'
 import SystemSection from './settings/SystemSection'
@@ -70,8 +71,12 @@ export default function SettingsPage() {
 
 function PrinterSection() {
   const settings = usePrintSettings()
-  if (!settings.data) return null
-  return <PrinterForm initial={settings.data} />
+  return (
+    <div className="flex flex-col gap-4">
+      <KitchenModeCard />
+      {settings.data && <PrinterForm initial={settings.data} />}
+    </div>
+  )
 }
 
 function PrinterForm({ initial }: { initial: PrintSettings }) {

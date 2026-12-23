@@ -12,6 +12,11 @@ public static class KitchenPrinting
     {
         if (order.KitchenChanges.Count == 0)
             return null;
+        if (await KitchenSettings.LoadModeAsync(db, ct) == KitchenMode.Off)
+        {
+            order.MarkSentToKitchen();
+            return null;
+        }
         try
         {
             var settings = await PrintSettings.LoadAsync(db, ct);

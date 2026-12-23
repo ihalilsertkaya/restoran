@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Restoran.Api.Common;
 using Restoran.Api.Data;
 using Restoran.Api.Domain;
+using Restoran.Api.Features.Printing;
 
 namespace Restoran.Api.Features.Orders;
 
@@ -109,6 +110,7 @@ public static class OrderCorrectionEndpoints
             throw new DomainException("Lütfen kısa bir gerekçe yazın (en az 3 harf).");
 
         var (action, detail) = await change(order);
+        await KitchenSettings.ApplyAsync(db, order, ct);
         db.OrderAudits.Add(new OrderAudit
         {
             OrderId = order.Id,

@@ -9,12 +9,13 @@ import type { Order } from '../../api/types'
 export function useSendToKitchen(orderId: number) {
   const mutation = useOrderMutation()
 
-  function send(onSent?: (order: Order) => void) {
+  function send(onSent?: (order: Order) => void, onFailed?: () => void) {
     mutation.mutate(() => orderApi.sendToKitchen(orderId), {
       onSuccess: (order) => {
         toast.success('Mutfağa gönderildi')
         onSent?.(order)
       },
+      onError: () => onFailed?.(),
     })
   }
 

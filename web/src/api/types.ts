@@ -505,3 +505,15 @@ export interface PeriodReportResponse {
   previousTo: string
   previousTotal: number
 }
+
+/** Mutfak fişi: Kapalı (hiç basılmaz), Elle (Mutfağa gönder düğmesi), Otomatik (çıkarken / ödemede kendiliğinden). */
+export type KitchenMode = 'Off' | 'Manual' | 'Auto'
+
+export interface KitchenSettings {
+  mode: KitchenMode
+}
+
+export interface TrendyolHistoryResponse {
+  orders: TrendyolOrder[]
+  truncated: boolean
+}
