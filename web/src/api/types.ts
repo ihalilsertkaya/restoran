@@ -187,6 +187,41 @@ export interface PrintSettings {
   receiptSignature: string | null
 }
 
+export interface PrinterStatusInfo {
+  online: boolean
+  coverOpen: boolean
+  paperEnd: boolean
+  paperNearEnd: boolean
+  cutterError: boolean
+  otherError: boolean
+  summary: string
+}
+
+export interface ScannedDevice {
+  ip: string
+  hostName: string | null
+  mac: string | null
+  openPorts: number[]
+  /** ESC/POS durum sorgusuna cevap veren port; fiş yazıcısı değilse null. */
+  printerPort: number | null
+  isPrinter: boolean
+  /** IPP (631) açık normal ağ yazıcısı (A4). */
+  isNetworkPrinter: boolean
+}
+
+export interface ScanResult {
+  subnets: string[]
+  devices: ScannedDevice[]
+}
+
+export interface PrinterNetworkConfig {
+  dhcp: boolean
+  ip: string
+  mask: string
+  gateway: string
+  mac?: string | null
+}
+
 /** Şifre sunucudan geri gelmez; sadece kayıtlı olup olmadığı (hasPassword) bilinir. */
 export interface MailSettings {
   host: string | null

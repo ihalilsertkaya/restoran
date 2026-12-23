@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, Plus, Printer } from 'lucide-react'
-import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { DialogActions, ResponsiveDialog } from '@/components/ResponsiveDialog'
 import { Badge } from '@/components/ui/badge'
@@ -18,6 +18,7 @@ import { ROLE_LABELS } from '../auth-context'
 import MailSection from './settings/MailSection'
 import NotesSection from './settings/NotesSection'
 import SystemSection from './settings/SystemSection'
+import { NetworkScanCard, PrinterActions, type Target } from './settings/PrinterTools'
 import TrendyolSection from './settings/TrendyolSection'
 
 export default function SettingsPage() {
@@ -73,8 +74,6 @@ function PrinterSection() {
   return <PrinterForm initial={settings.data} />
 }
 
-type Target = 'Receipt' | 'Kitchen'
-
 function PrinterForm({ initial }: { initial: PrintSettings }) {
   const queryClient = useQueryClient()
   const [form, setForm] = useState({
@@ -93,12 +92,15 @@ function PrinterForm({ initial }: { initial: PrintSettings }) {
   })
 
   const save = useMutation({
-    mutationFn: () =>
-      api.put<PrintSettings>('/settings/printing', {
-        ...form,
-        receiptPort: Number(form.receiptPort) || 9100,
-        kitchenPort: Number(form.kitchenPort) || 9100,
-      }),
+    // `values` verilirse (ör. taramada "Fiş yazıcısı yap") ekrandaki form yerine o kaydedilir.
+    mutationFn: (values: typeof form | void) => {
+      const v = values ?? form
+      return api.put<PrintSettings>('/settings/printing', {
+        ...v,
+        receiptPort: Number(v.receiptPort) || 9100,
+        kitchenPort: Number(v.kitchenPort) || 9100,
+      })
+    },
     onSuccess: (saved) => queryClient.setQueryData(keys.printer, saved),
   })
   // Test her zaman ekrandaki son ayarla yapılsın diye önce kaydedilir.
@@ -109,6 +111,17 @@ function PrinterForm({ initial }: { initial: PrintSettings }) {
     },
     onSuccess: () => toast.success('Test fişi gönderildi. Yazıcıdan çıktığını kontrol edin.'),
   })
+
+  function applyFound(target: Target, host: string, port: number) {
+    const next =
+      target === 'Receipt'
+        ? { ...form, receiptHost: host, receiptPort: String(port) }
+        : { ...form, kitchenHost: host, kitchenPort: String(port) }
+    setForm(next)
+    save.mutate(next, {
+      onSuccess: () => toast.success(`${target === 'Receipt' ? 'Fiş' : 'Mutfak'} yazıcısı ${host}:${port} olarak kaydedildi`),
+    })
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -126,7 +139,9 @@ function PrinterForm({ initial }: { initial: PrintSettings }) {
         onTest={() => test.mutate('Receipt')}
         testing={test.isPending && test.variables === 'Receipt'}
         canTest={!!form.receiptHost}
-      />
+      >
+        <PrinterActions target="Receipt" enabled={!!form.receiptHost} beforeAction={() => save.mutateAsync()} />
+      </PrinterCard>
       <PrinterCard
         id="kitchen"
         title="Mutfak yazıcısı (isteğe bağlı)"
@@ -136,7 +151,11 @@ function PrinterForm({ initial }: { initial: PrintSettings }) {
         onTest={() => test.mutate('Kitchen')}
         testing={test.isPending && test.variables === 'Kitchen'}
         canTest={!!form.kitchenHost || !!form.receiptHost}
-      />
+      >
+        <PrinterActions target="Kitchen" enabled={!!form.kitchenHost || !!form.receiptHost} beforeAction={() => save.mutateAsync()} />
+      </PrinterCard>
+
+      <NetworkScanCard onUse={applyFound} />
 
       <Card className="gap-4 p-5">
         <h2 className="font-semibold">Fiş görünümü</h2>
@@ -190,7 +209,7 @@ function PrinterForm({ initial }: { initial: PrintSettings }) {
 
       <div className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">
         <p className="mb-1 font-medium text-foreground">Yazıcının IP adresini bulmak için</p>
-        Yazıcı kapalıyken <b>FEED</b> tuşuna basılı tutup açın; yazdırdığı sayfada IP adresi yazar. Port genelde <b>9100</b>'dür.
+        Yukarıdaki <b>Ağda yazıcı bul</b> ile tarayın ya da yazıcı kapalıyken <b>FEED</b> tuşuna basılı tutup açın; yazdırdığı sayfada IP adresi yazar. Port genelde <b>9100</b>'dür.
         Yazıcıya modemden sabit IP verilirse adres değişmez.
       </div>
     </form>
@@ -206,6 +225,7 @@ function PrinterCard({
   onTest,
   testing,
   canTest,
+  children,
 }: {
   id: string
   title: string
@@ -215,6 +235,7 @@ function PrinterCard({
   onTest: () => void
   testing: boolean
   canTest: boolean
+  children?: ReactNode
 }) {
   return (
     <Card className="gap-4 p-5">
@@ -240,6 +261,7 @@ function PrinterCard({
       <Button type="button" variant="outline" className="h-11" onClick={onTest} disabled={!canTest || testing}>
         {testing ? 'Gönderiliyor…' : 'Test fişi yazdır'}
       </Button>
+      {children}
     </Card>
   )
 }

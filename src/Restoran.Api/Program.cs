@@ -97,6 +97,7 @@ api.MapOrderEndpoints();
 api.MapReportEndpoints();
 api.MapAccountEndpoints();
 api.MapPrintingEndpoints();
+api.MapPrinterToolsEndpoints();
 api.MapQuickNoteEndpoints();
 api.MapMailEndpoints();
 api.MapTrendyolEndpoints();
