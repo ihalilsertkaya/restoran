@@ -17,6 +17,7 @@ import ReportsPage from './pages/ReportsPage'
 import SalesPage from './pages/SalesPage'
 import SettingsPage from './pages/SettingsPage'
 import TablesPage from './pages/TablesPage'
+import QrMenuPage from './pages/qr/QrMenuPage'
 import StockPage from './pages/stock/StockPage'
 import TrendyolPage from './pages/trendyol/TrendyolPage'
 
@@ -78,6 +79,8 @@ function useTrendyolAlerts(enabled: boolean) {
 }
 
 export default function App() {
+  // QR menü müşterinin telefonunda giriş yapılmadan açılır.
+  if (useMatch('/qr')) return <QrMenuPage />
   return (
     <AuthGate>
       <Shell />
