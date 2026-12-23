@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { api } from '../../api/client'
 import { useTables } from '../../api/queries'
+import { siteMenuPage, useSiteMenuStatus } from './siteMenu'
 
 interface QrSettings {
   enabled: boolean
@@ -31,9 +32,15 @@ function QrForm({ initial }: { initial: QrSettings }) {
   const tables = useTables()
   const [enabled, setEnabled] = useState(initial.enabled)
   const port = window.location.port ? `:${window.location.port}` : ''
-  const suggested = initial.lanAddresses.map((ip) => `${window.location.protocol}//${ip}${port}`)
-  const [baseUrl, setBaseUrl] = useState(initial.baseUrl ?? suggested[0] ?? window.location.origin)
-  const menuUrl = `${baseUrl.replace(/\/+$/, '')}/qr`
+  const site = useSiteMenuStatus()
+  const sitePage = site.data?.lastSync ? siteMenuPage(site.data.url) : null
+  const suggested = [
+    ...(sitePage ? [{ label: 'Web sitesi', url: sitePage }] : []),
+    ...initial.lanAddresses.map((ip) => ({ label: 'Restoran Wi-Fi', url: `${window.location.protocol}//${ip}${port}/qr` })),
+  ]
+  // Eski kayıtlarda sadece sunucu adresi tutuluyordu (sonuna /qr eklenirdi).
+  const saved = initial.baseUrl && new URL(initial.baseUrl).pathname === '/' ? `${initial.baseUrl}/qr` : initial.baseUrl
+  const [menuUrl, setMenuUrl] = useState(saved ?? suggested[0]?.url ?? `${window.location.origin}/qr`)
   const [svg, setSvg] = useState('')
 
   useEffect(() => {
@@ -45,7 +52,7 @@ function QrForm({ initial }: { initial: QrSettings }) {
   }, [menuUrl])
 
   const save = useMutation({
-    mutationFn: () => api.put<QrSettings>('/settings/qr', { enabled, baseUrl }),
+    mutationFn: () => api.put<QrSettings>('/settings/qr', { enabled, baseUrl: menuUrl }),
     onSuccess: (saved) => {
       queryClient.setQueryData(['settings', 'qr'], saved)
       toast.success('QR menü ayarı kaydedildi')
@@ -79,18 +86,20 @@ ${cards.map((c) => `<div class="card"><h2>${escapeHtml(c.title)}</h2>${c.svg}<p>
         <Switch checked={enabled} onCheckedChange={setEnabled} />
       </label>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="qr-base">Restoran bilgisayarının adresi</Label>
-        <Input id="qr-base" className="h-11" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
+        <Label htmlFor="qr-base">QR kodun açacağı adres</Label>
+        <Input id="qr-base" className="h-11" value={menuUrl} onChange={(e) => setMenuUrl(e.target.value)} />
         {suggested.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {suggested.map((s) => (
-              <Button key={s} type="button" size="sm" variant={s === baseUrl ? 'default' : 'outline'} onClick={() => setBaseUrl(s)}>
-                {s}
+              <Button key={s.url} type="button" size="sm" variant={s.url === menuUrl ? 'default' : 'outline'} onClick={() => setMenuUrl(s.url)}>
+                {s.label}: {s.url}
               </Button>
             ))}
           </div>
         )}
-        <p className="text-xs text-muted-foreground">Yerel ağ adresi otomatik bulunur. Modemden bu bilgisayara sabit IP verilmesi önerilir; IP değişirse kartları yeniden basın.</p>
+        <p className="text-xs text-muted-foreground">
+          Web sitesi seçilirse müşterinin Wi-Fi'ye bağlanması gerekmez. Restoran Wi-Fi adresi için modemden bu bilgisayara sabit IP verilmesi önerilir.
+        </p>
       </div>
       <div className="flex flex-wrap items-center gap-4">
         <div className="size-40 rounded-lg border bg-white p-2 [&_svg]:size-full" dangerouslySetInnerHTML={{ __html: svg }} />

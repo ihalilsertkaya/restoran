@@ -1,5 +1,6 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { QrMenuSettings } from '../qr/QrMenuSettings'
+import { SiteMenuSettings } from '../qr/SiteMenuSettings'
 import { MenuEditor } from './MenuEditor'
 import { TablesEditor } from './TablesEditor'
 
@@ -21,7 +22,10 @@ export default function ManagePage() {
         <MenuEditor />
       </TabsContent>
       <TabsContent value="qr" className="max-w-2xl">
-        <QrMenuSettings />
+        <div className="flex flex-col gap-4">
+          <SiteMenuSettings />
+          <QrMenuSettings />
+        </div>
       </TabsContent>
       <TabsContent value="tables" className="max-w-2xl">
         <TablesEditor />

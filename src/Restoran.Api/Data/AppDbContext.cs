@@ -35,9 +35,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     /// </summary>
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken ct = default)
     {
+        var menuChanged = ChangeTracker.Entries().Any(e =>
+            e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
+            && e.Entity is Category or Product or OptionGroup or ProductOption);
         var touched = TouchedClosedOrders();
         if (touched.Count == 0)
-            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, ct);
+        {
+            var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, ct);
+            if (menuChanged)
+                Features.SiteMenu.MenuChangeSignal.Raise();
+            return saved;
+        }
 
         await using var transaction = Database.CurrentTransaction is null ? await Database.BeginTransactionAsync(ct) : null;
         var result = await base.SaveChangesAsync(acceptAllChangesOnSuccess, ct);

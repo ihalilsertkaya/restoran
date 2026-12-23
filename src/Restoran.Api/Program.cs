@@ -20,6 +20,7 @@ using Restoran.Api.Features.Stock;
 using Restoran.Api.Features.QrMenu;
 using Restoran.Api.Features.Kitchen;
 using Restoran.Api.Features.Reservations;
+using Restoran.Api.Features.SiteMenu;
 using Restoran.Api.Features.System;
 using Restoran.Api.Features.Trendyol;
 using Restoran.Api.Features.Tables;
@@ -59,12 +60,16 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ImageStorage>();
 builder.Services.AddSingleton<IMailSender, SmtpMailSender>();
 builder.Services.AddHttpClient("trendyol");
+builder.Services.AddHttpClient("site-menu", c => c.Timeout = TimeSpan.FromSeconds(30));
+builder.Services.AddSingleton<SiteMenuPublisher>();
 builder.Services.AddSingleton<ITrendyolApiFactory, TrendyolApiFactory>();
 // Zamanlanmış e-posta raporları (testlerde kapalı: dakikada bir arka plan işi çalıştırmasın).
 if (!builder.Environment.IsEnvironment("Testing"))
     builder.Services.AddHostedService<ReportScheduler>();
 if (!builder.Environment.IsEnvironment("Testing"))
     builder.Services.AddHostedService<TrendyolWorker>();
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<SiteMenuWorker>();
 builder.Services.AddRestaurantAuth();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
@@ -115,6 +120,7 @@ api.MapStockEndpoints();
 api.MapQrMenuEndpoints();
 api.MapKitchenDisplayEndpoints();
 api.MapReservationEndpoints();
+api.MapSiteMenuEndpoints();
 api.MapSalesEndpoints();
 api.MapAccountEndpoints();
 api.MapPrintingEndpoints();
