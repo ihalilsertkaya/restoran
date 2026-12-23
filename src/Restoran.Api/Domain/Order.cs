@@ -442,6 +442,66 @@ public class Order
     /// <summary>
     /// Değişikliği uygular; toplam, alınmış ödemenin altına düşerse geri alıp hata verir.
     /// </summary>
+    /// <summary>
+    /// Ürün taşıma: seçilen ürünlerin ödenmemiş adetlerini başka bir açık adisyona aktarır.
+    /// Mutfağa gitmiş adetler yeni adisyonda da gitmiş sayılır; tekrar fiş basılmaz, iptal fişi de çıkmaz.
+    /// </summary>
+    public void TransferItemsTo(Order target, IReadOnlyList<(int ItemId, int Quantity)> lines)
+    {
+        EnsureOpen();
+        target.EnsureOpen();
+        if (ReferenceEquals(this, target) || (Id != 0 && Id == target.Id))
+            throw new DomainException("Ürünler aynı adisyona taşınamaz.");
+        if (lines.Count == 0)
+            throw new DomainException("Taşınacak ürün seçilmedi.");
+        if (lines.Select(l => l.ItemId).Distinct().Count() != lines.Count)
+            throw new DomainException("Aynı ürün iki kez seçilmiş.");
+
+        var moves = lines.Select(l =>
+        {
+            var item = FindActiveItem(l.ItemId);
+            if (l.Quantity < 1 || l.Quantity > item.UnsettledQuantity)
+                throw new DomainException($"{item.ProductName}: en fazla {item.UnsettledQuantity} adet taşınabilir.");
+            return (Item: item, l.Quantity);
+        }).ToList();
+
+        var totalBefore = Total;
+        var movedValue = moves.Sum(m => m.Item.IsComplimentary ? 0 : m.Item.UnitPrice * m.Quantity);
+        if (totalBefore - movedValue < PaidAmount - 0.001m)
+            throw new DomainException("Bu adisyondan ödeme alınmış; taşıma sonrası toplam alınan ödemenin altına düşer.");
+
+        foreach (var (item, quantity) in moves)
+        {
+            var sent = Math.Min(quantity, item.SentQuantity);
+            var copy = new OrderItem(item.ProductName, quantity, item.UnitPrice, item.Options, item.Note, item.ProductId);
+            copy.SetComplimentary(item.IsComplimentary);
+            copy.SetSent(sent);
+            target._items.Add(copy);
+
+            if (quantity == item.Quantity && item.SettledQuantity == 0)
+                _items.Remove(item);
+            else
+            {
+                item.ChangeQuantity(item.Quantity - quantity);
+                item.SetSent(item.SentQuantity - sent);
+            }
+        }
+    }
+
+    /// <summary>Masa birleştirme: tüm ürünler hedef adisyona geçer. Ödeme alınmış adisyon birleştirilemez.</summary>
+    public void MergeInto(Order target)
+    {
+        if (_payments.Count > 0)
+            throw new DomainException("Bu adisyondan ödeme alınmış; birleştirmeden önce ödemeleri hedef adisyonda alın ya da ürünleri tek tek taşıyın.");
+        var lines = _items.Where(i => !i.IsCancelled && i.UnsettledQuantity > 0).Select(i => (i.Id, i.UnsettledQuantity)).ToList();
+        if (lines.Count == 0)
+            throw new DomainException("Bu adisyonda taşınacak ürün yok.");
+        TransferItemsTo(target, lines);
+    }
+
+    /// <summary>Adisyonda açık ürün ve ödeme kalmadıysa (her şey taşındıysa) silinebilir.</summary>
+    public bool IsEmpty => _payments.Count == 0 && _items.All(i => i.IsCancelled && i.SentQuantity == 0);
+
     private void ChangeKeepingPaidAmount(Action change, Action undo)
     {
         change();
@@ -523,6 +583,7 @@ public class OrderItem
     internal void SetComplimentary(bool value) => IsComplimentary = value;
     internal void SetNote(string? note) => Note = note;
     internal void MarkSentToKitchen() => SentQuantity = IsCancelled ? 0 : Quantity;
+    internal void SetSent(int quantity) => SentQuantity = quantity;
 }
 
 public class Payment

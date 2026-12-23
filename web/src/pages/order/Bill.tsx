@@ -112,7 +112,7 @@ export function Bill({ order, onOpen }: { order: Order; onOpen: (dialog: OrderDi
           </Button>
           {isOpen && order.channel === 'DineIn' && (
             <Button variant="ghost" className="h-10" onClick={() => onOpen({ kind: 'move' })}>
-              <ArrowRightLeft /> Masa taşı
+              <ArrowRightLeft /> Masa işlemleri
             </Button>
           )}
           {isOpen && isCashier && order.payments.length === 0 && (
