@@ -17,6 +17,7 @@ import ReportsPage from './pages/ReportsPage'
 import SalesPage from './pages/SalesPage'
 import SettingsPage from './pages/SettingsPage'
 import TablesPage from './pages/TablesPage'
+import ReservationsPage from './pages/reservations/ReservationsPage'
 import KitchenDisplayPage from './pages/kitchen/KitchenDisplayPage'
 import QrMenuPage from './pages/qr/QrMenuPage'
 import StockPage from './pages/stock/StockPage'
@@ -154,6 +155,7 @@ function Shell() {
           <Route path="/" element={<TablesPage />} />
           <Route path="/orders/:id" element={<OrderPage />} />
           <Route path="/kitchen" element={<KitchenDisplayPage />} />
+          <Route path="/reservations" element={<ReservationsPage />} />
           <Route path="/trendyol" element={guard('cashier', <TrendyolPage />)} />
           <Route path="/finance" element={guard('cashier', <FinanceHub />)} />
           <Route path="/finance/:id" element={guard('cashier', <AccountPage />)} />

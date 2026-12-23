@@ -706,3 +706,18 @@ export interface KitchenTicket {
   readyAt: string | null
   lines: { quantity: number; productName: string; options: string | null; note: string | null }[]
 }
+
+export type ReservationStatus = 'Booked' | 'Seated' | 'Cancelled' | 'NoShow'
+
+export interface Reservation {
+  id: number
+  at: string
+  partySize: number
+  name: string
+  phone: string | null
+  tableId: number | null
+  tableName: string | null
+  note: string | null
+  status: ReservationStatus
+  createdBy: string | null
+}

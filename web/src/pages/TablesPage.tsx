@@ -1,4 +1,4 @@
-import { Clock, ShoppingBag } from 'lucide-react'
+import { CalendarClock, Clock, ShoppingBag } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { PackageOrderDialog } from './delivery/PackageOrderDialog'
 import { useNavigate } from 'react-router'
@@ -7,9 +7,9 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
-import { orderApi, useOpenOrders, useOrderMutation, useTables } from '../api/queries'
+import { orderApi, useOpenOrders, useOrderMutation, useReservations, useTables } from '../api/queries'
 import type { Table } from '../api/types'
-import { formatElapsed, formatMoney, minutesSince, useNow } from '../format'
+import { formatElapsed, formatMoney, formatTime, minutesSince, toDateInput, useNow } from '../format'
 
 /** Bu süreyi geçen masalar kırmızıyla işaretlenir. */
 const LATE_AFTER_MINUTES = 90
@@ -24,6 +24,11 @@ export default function TablesPage() {
   const now = useNow()
   const [area, setArea] = useState(ALL)
   const [packageOpen, setPackageOpen] = useState(false)
+  const reservations = useReservations(toDateInput(new Date(now)))
+  // Bugünkü, henüz gelmemiş rezervasyonlar masa kartında görünür (en yakını).
+  const booked = (reservations.data ?? []).filter((r) => r.status === 'Booked')
+  const reservedAt = new Map<number, string>()
+  for (const r of booked) if (r.tableId && !reservedAt.has(r.tableId)) reservedAt.set(r.tableId, `Rezerve ${formatTime(r.at)} · ${r.name}`)
 
   if (tables.isPending) return <TablesSkeleton />
   if (tables.isError) return <p className="text-destructive">Masalar yüklenemedi: {tables.error.message}</p>
@@ -52,9 +57,14 @@ export default function TablesPage() {
             Açık hesap <b className="ml-1">{formatMoney(openTotal)}</b>
           </Badge>
         </div>
-        <Button size="lg" className="h-11 px-4" onClick={() => setPackageOpen(true)} disabled={openOrder.isPending}>
-          <ShoppingBag /> Paket sipariş
-        </Button>
+        <div className="flex gap-2">
+          <Button size="lg" variant="outline" className="h-11 px-4" onClick={() => navigate('/reservations')}>
+            <CalendarClock /> Rezervasyon{booked.length > 0 && <Badge className="ml-1">{booked.length}</Badge>}
+          </Button>
+          <Button size="lg" className="h-11 px-4" onClick={() => setPackageOpen(true)} disabled={openOrder.isPending}>
+            <ShoppingBag /> Paket sipariş
+          </Button>
+        </div>
       </div>
 
       {groups.length > 1 && (
@@ -95,6 +105,7 @@ export default function TablesPage() {
               <Tile
                 key={table.id}
                 title={table.name}
+                subtitle={table.openOrderId ? undefined : reservedAt.get(table.id)}
                 amount={table.openOrderId ? table.openOrderTotal ?? 0 : null}
                 openedAt={table.openedAt}
                 now={now}

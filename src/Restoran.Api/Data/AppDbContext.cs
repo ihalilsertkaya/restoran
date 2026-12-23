@@ -24,6 +24,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Expense> Expenses => Set<Expense>();
     public DbSet<StaffActivity> StaffActivities => Set<StaffActivity>();
     public DbSet<StockItem> StockItems => Set<StockItem>();
+    public DbSet<Reservation> Reservations => Set<Reservation>();
     public DbSet<KitchenTicket> KitchenTickets => Set<KitchenTicket>();
     public DbSet<RecipeLine> RecipeLines => Set<RecipeLine>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
@@ -157,6 +158,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Note).HasMaxLength(300);
         });
         model.Entity<Courier>(e => e.Property(x => x.Phone).HasMaxLength(30));
+        model.Entity<Reservation>(e =>
+        {
+            e.HasIndex(x => x.At);
+            e.HasOne(x => x.Table).WithMany().HasForeignKey(x => x.TableId).OnDelete(DeleteBehavior.SetNull);
+            e.Property(x => x.Phone).HasMaxLength(30);
+            e.Property(x => x.Note).HasMaxLength(300);
+        });
         model.Entity<KitchenTicket>(e =>
         {
             e.HasIndex(x => x.ReadyAt);
