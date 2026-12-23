@@ -104,6 +104,52 @@ export interface Order {
   payments: Payment[]
 }
 
+export interface SaleRow {
+  id: number
+  channel: OrderChannel
+  tableName: string | null
+  /** Trendyol sipariş numarası (varsa). */
+  externalNumber: string | null
+  customerName: string | null
+  status: OrderStatus
+  openedAt: string
+  closedAt: string | null
+  itemCount: number
+  total: number
+  paidAmount: number
+  discountAmount: number
+  methods: PaymentMethod[]
+  takenBy: string | null
+}
+
+export interface SalesSummary {
+  count: number
+  paidCount: number
+  openCount: number
+  cancelledCount: number
+  total: number
+  byMethod: Partial<Record<PaymentMethod, number>>
+  discountTotal: number
+  openTotal: number
+}
+
+export interface SalesResponse {
+  from: string
+  to: string
+  summary: SalesSummary
+  sales: SaleRow[]
+  /** Çok fazla satır varsa ilk 1000 döner. */
+  truncated: boolean
+}
+
+export interface SalesFilter {
+  from: string
+  to: string
+  channel?: OrderChannel
+  status?: OrderStatus
+  method?: PaymentMethod
+}
+
 export interface ProductSales {
   productName: string
   quantity: number

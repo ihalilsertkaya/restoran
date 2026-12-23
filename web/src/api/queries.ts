@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from './client'
 import type {
@@ -10,6 +10,8 @@ import type {
   DailyReport,
   DiscountKind,
   MailSettings,
+  SalesFilter,
+  SalesResponse,
   Reason,
   RemoteList,
   Review,
@@ -38,6 +40,7 @@ export const keys = {
   order: (id: number) => ['orders', id] as const,
   openOrders: ['orders', 'open'] as const,
   report: (date: string) => ['report', date] as const,
+  sales: (filter: SalesFilter) => ['sales', filter] as const,
   me: ['me'] as const,
   accounts: (kind: AccountKind) => ['accounts', kind] as const,
   account: (id: number) => ['accounts', 'detail', id] as const,
@@ -68,6 +71,18 @@ export const useOrder = (id: number) =>
 
 export const useDailyReport = (date: string) =>
   useQuery({ queryKey: keys.report(date), queryFn: () => api.get<DailyReport>(`/reports/daily?date=${date}`) })
+
+export const useSales = (filter: SalesFilter) =>
+  useQuery({
+    queryKey: keys.sales(filter),
+    queryFn: () => {
+      const params = new URLSearchParams(
+        Object.entries(filter).filter((e): e is [string, string] => typeof e[1] === 'string' && e[1] !== ''),
+      )
+      return api.get<SalesResponse>(`/sales?${params}`)
+    },
+    placeholderData: keepPreviousData,
+  })
 
 export const useAccounts = (kind: AccountKind, enabled = true) =>
   useQuery({ queryKey: keys.accounts(kind), queryFn: () => api.get<AccountSummary[]>(`/accounts?kind=${kind}`), enabled })
