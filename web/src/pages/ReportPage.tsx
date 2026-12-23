@@ -57,6 +57,9 @@ export default function ReportPage() {
             <Stat label="İndirim" value={formatMoney(report.data.discountTotal)} />
             <Stat label="İkram" value={formatMoney(report.data.complimentaryTotal)} />
             <Stat label="İptal edilen sipariş" value={String(report.data.cancelledOrderCount)} />
+            {report.data.expenseTotal > 0 && <Stat label="Giderler" value={formatMoney(report.data.expenseTotal)} />}
+            {report.data.supplierPurchases > 0 && <Stat label="Mal alımı (tedarikçi)" value={formatMoney(report.data.supplierPurchases)} />}
+            <Stat label="Net kâr" value={formatMoney(report.data.netProfit)} />
           </div>
 
           <Card className="gap-2 px-4 py-4">

@@ -9,7 +9,7 @@ import { useTrendyolStatus } from './api/queries'
 import { AuthGate } from './auth'
 import { ROLE_LABELS, useAuth } from './auth-context'
 import AccountPage from './pages/finance/AccountPage'
-import FinancePage from './pages/finance/FinancePage'
+import FinanceHub from './pages/finance/FinanceHub'
 import ManagePage from './pages/manage/ManagePage'
 import OrderPage from './pages/order/OrderPage'
 import ReportsPage from './pages/ReportsPage'
@@ -140,7 +140,7 @@ function Shell() {
           <Route path="/" element={<TablesPage />} />
           <Route path="/orders/:id" element={<OrderPage />} />
           <Route path="/trendyol" element={guard('cashier', <TrendyolPage />)} />
-          <Route path="/finance" element={guard('cashier', <FinancePage />)} />
+          <Route path="/finance" element={guard('cashier', <FinanceHub />)} />
           <Route path="/finance/:id" element={guard('cashier', <AccountPage />)} />
           <Route path="/sales" element={guard('cashier', <SalesPage />)} />
           <Route path="/report" element={guard('cashier', <ReportsPage />)} />

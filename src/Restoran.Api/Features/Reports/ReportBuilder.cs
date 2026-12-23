@@ -33,7 +33,16 @@ public record PeriodReport(
     IReadOnlyList<ProductSales> TopProducts,
     IReadOnlyList<DayTotal> Days,
     IReadOnlyList<ChannelTotal> ByChannel,
-    IReadOnlyList<HourTotal> ByHour);
+    IReadOnlyList<HourTotal> ByHour,
+    /// <summary>İşletme giderleri (kira, fatura, maaş...).</summary>
+    decimal ExpenseTotal,
+    IReadOnlyList<ExpenseCategoryTotal> ExpensesByCategory,
+    /// <summary>Tedarikçilerden mal alımı (cari hesaba yazılan borçlar).</summary>
+    decimal SupplierPurchases,
+    /// <summary>Satış − gider − mal alımı.</summary>
+    decimal NetProfit);
+
+public record ExpenseCategoryTotal(ExpenseCategory Category, decimal Total);
 
 public static class ReportBuilder
 {
@@ -76,9 +85,23 @@ public static class ReportBuilder
 
         var collections = accountPayments.Where(e => e.Kind == AccountKind.Customer).ToList();
         var supplierPayments = accountPayments.Where(e => e.Kind == AccountKind.Supplier).ToList();
+        var expenses = await db.Expenses.AsNoTracking()
+            .Where(e => e.Date >= fromDay && e.Date <= toDay)
+            .ToListAsync(ct);
+        var expenseTotal = expenses.Sum(e => e.Amount);
+        var expensesByCategory = expenses.GroupBy(e => e.Category)
+            .Select(g => new ExpenseCategoryTotal(g.Key, g.Sum(e => e.Amount)))
+            .OrderByDescending(c => c.Total)
+            .ToList();
+        var supplierPurchases = (await db.AccountEntries.AsNoTracking()
+            .Where(e => e.Kind == EntryKind.Charge && e.Date >= from && e.Date < to)
+            .Join(db.Accounts.Where(a => a.Kind == AccountKind.Supplier), e => e.AccountId, a => a.Id, (e, a) => e.Amount)
+            .ToListAsync(ct)).Sum();
+
         var cashInDrawer = Sum(PaymentMethod.Cash)
             + collections.Where(e => e.Method == PaymentMethod.Cash).Sum(e => e.Amount)
-            - supplierPayments.Where(e => e.Method == PaymentMethod.Cash).Sum(e => e.Amount);
+            - supplierPayments.Where(e => e.Method == PaymentMethod.Cash).Sum(e => e.Amount)
+            - expenses.Where(e => e.Method == PaymentMethod.Cash).Sum(e => e.Amount);
 
         // Gün ve saat kırılımında tutar ödeme anına, adisyon sayısı kapanış anına göre sayılır.
         var perDay = payments
@@ -129,7 +152,11 @@ public static class ReportBuilder
             products,
             days,
             byChannel,
-            byHour);
+            byHour,
+            expenseTotal,
+            expensesByCategory,
+            supplierPurchases,
+            payments.Sum(p => p.Amount) - expenseTotal - supplierPurchases);
     }
 
     /// <summary>Karşılaştırma için yalnızca toplam satış (ödeme toplamı).</summary>

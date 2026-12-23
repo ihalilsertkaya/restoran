@@ -8,6 +8,9 @@ import type {
   Category,
   Claim,
   DailyReport,
+  CashSession,
+  CurrentCash,
+  ExpenseList,
   KitchenSettings,
   TrendyolHistoryResponse,
   PeriodReportResponse,
@@ -51,6 +54,8 @@ export const keys = {
   users: ['users'] as const,
   printer: ['settings', 'printer'] as const,
   kitchen: ['settings', 'kitchen'] as const,
+  cash: ['cash'] as const,
+  expenses: ['expenses'] as const,
   mail: ['settings', 'mail'] as const,
   quickNotes: ['settings', 'quick-notes'] as const,
   trendyol: ['trendyol'] as const,
@@ -122,6 +127,20 @@ export const useMailSettings = () =>
 /** Trendyol: bağlantı durumu ve bekleyen sipariş sayısı (uyarı sesi ve menü rozeti için sık yenilenir). */
 export const useTrendyolStatus = (enabled = true) =>
   useQuery({ queryKey: [...keys.trendyol, 'status'], queryFn: () => api.get<TrendyolStatus>('/trendyol/status'), refetchInterval: 8000, enabled })
+
+export const useCurrentCash = () =>
+  useQuery({ queryKey: [...keys.cash, 'current'], queryFn: () => api.get<CurrentCash>('/cash/current'), refetchInterval: 30_000 })
+
+export const useCashSessions = () =>
+  useQuery({ queryKey: [...keys.cash, 'sessions'], queryFn: () => api.get<CashSession[]>('/cash/sessions?take=60') })
+
+export const useExpenses = (from: string, to: string) =>
+  useQuery({
+    queryKey: [...keys.expenses, from, to],
+    queryFn: () => api.get<ExpenseList>(`/expenses?from=${from}&to=${to}`),
+    placeholderData: keepPreviousData,
+    enabled: !!from && !!to && from <= to,
+  })
 
 export const useKitchenMode = () =>
   useQuery({

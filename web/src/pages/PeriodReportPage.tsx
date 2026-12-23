@@ -148,6 +148,9 @@ function Summary({ report: r, previousTotal, previousFrom, previousTo }: { repor
       <Stat label="İptal edilen sipariş" value={String(r.cancelledOrderCount)} />
       <Stat label="Veresiye tahsilatı" value={formatMoney(r.customerCollections)} />
       <Stat label="Tedarikçi ödemesi" value={formatMoney(r.supplierPayments)} />
+      <Stat label="Giderler" value={formatMoney(r.expenseTotal)} />
+      <Stat label="Mal alımı (tedarikçi)" value={formatMoney(r.supplierPurchases)} />
+      <Stat label="Net kâr (ciro − gider − mal alımı)" value={formatMoney(r.netProfit)} main />
     </div>
   )
 }

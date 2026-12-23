@@ -28,7 +28,10 @@ public record DailyReport(
     decimal CashInDrawer,
     decimal DiscountTotal,
     decimal ComplimentaryTotal,
-    IReadOnlyList<ProductSales> TopProducts);
+    IReadOnlyList<ProductSales> TopProducts,
+    decimal ExpenseTotal = 0,
+    decimal SupplierPurchases = 0,
+    decimal NetProfit = 0);
 
 /// <summary>Dönem raporu ve bir önceki eşit uzunluktaki dönemin toplamı (karşılaştırma için).</summary>
 public record PeriodReportResponse(PeriodReport Report, DateOnly PreviousFrom, DateOnly PreviousTo, decimal PreviousTotal);
@@ -81,6 +84,9 @@ public static class ReportEndpoints
             r.CashInDrawer,
             r.DiscountTotal,
             r.ComplimentaryTotal,
-            r.TopProducts));
+            r.TopProducts,
+            r.ExpenseTotal,
+            r.SupplierPurchases,
+            r.NetProfit));
     }
 }

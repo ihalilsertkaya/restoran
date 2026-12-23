@@ -34,7 +34,7 @@ export default function FinancePage() {
         <SummaryCard label="Borcumuz (tedarikçiler)" value={total(suppliers.data)} tone="destructive" />
       </div>
 
-      <Tabs value={kind} onValueChange={(v) => setParams({ kind: v })}>
+      <Tabs value={kind} onValueChange={(v) => setParams({ view: 'accounts', kind: v })}>
         <TabsList className="grid h-11 w-full grid-cols-2">
           <TabsTrigger value="Customer" className="text-base">
             Müşteriler

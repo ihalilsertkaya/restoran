@@ -18,6 +18,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Setting> Settings => Set<Setting>();
     public DbSet<ExternalOrder> ExternalOrders => Set<ExternalOrder>();
     public DbSet<OrderAudit> OrderAudits => Set<OrderAudit>();
+    public DbSet<CashSession> CashSessions => Set<CashSession>();
+    public DbSet<CashMovement> CashMovements => Set<CashMovement>();
+    public DbSet<Expense> Expenses => Set<Expense>();
     public DbSet<TrendyolProductMap> TrendyolProductMaps => Set<TrendyolProductMap>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
@@ -96,6 +99,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         });
 
         model.Entity<AccountEntry>(e => e.HasIndex(x => x.Date));
+        model.Entity<CashSession>(e =>
+        {
+            e.HasIndex(x => x.OpenedAt);
+            e.HasMany(x => x.Movements).WithOne().HasForeignKey(m => m.CashSessionId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.OpeningNote).HasMaxLength(300);
+            e.Property(x => x.ClosingNote).HasMaxLength(300);
+        });
+        model.Entity<CashMovement>(e => e.Property(x => x.Reason).HasMaxLength(200));
+        model.Entity<Expense>(e =>
+        {
+            e.HasIndex(x => x.Date);
+            e.Property(x => x.Description).HasMaxLength(300);
+        });
         model.Entity<OrderAudit>(e =>
         {
             e.HasIndex(x => x.OrderId);

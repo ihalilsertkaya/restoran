@@ -185,6 +185,9 @@ export interface DailyReport {
   discountTotal: number
   complimentaryTotal: number
   topProducts: ProductSales[]
+  expenseTotal: number
+  supplierPurchases: number
+  netProfit: number
 }
 
 export interface User {
@@ -497,6 +500,10 @@ export interface PeriodReport {
   days: DayTotal[]
   byChannel: ChannelTotal[]
   byHour: HourTotal[]
+  expenseTotal: number
+  expensesByCategory: ExpenseCategoryTotal[]
+  supplierPurchases: number
+  netProfit: number
 }
 
 export interface PeriodReportResponse {
@@ -516,4 +523,82 @@ export interface KitchenSettings {
 export interface TrendyolHistoryResponse {
   orders: TrendyolOrder[]
   truncated: boolean
+}
+
+export type CashMovementKind = 'In' | 'Out'
+
+export interface CashBreakdown {
+  openingCash: number
+  cashSales: number
+  customerCollections: number
+  supplierPayments: number
+  expenses: number
+  movementsIn: number
+  movementsOut: number
+  expectedCash: number
+}
+
+export interface CashMovement {
+  id: number
+  kind: CashMovementKind
+  amount: number
+  reason: string
+  at: string
+  user: string | null
+}
+
+/** Kasa günü: açılış, hareketler, kapanışta sayım ve fark. */
+export interface CashSession {
+  id: number
+  openedAt: string
+  openedBy: string | null
+  openingNote: string | null
+  closedAt: string | null
+  closedBy: string | null
+  closingNote: string | null
+  countedCash: number | null
+  difference: number | null
+  breakdown: CashBreakdown
+  movements: CashMovement[]
+}
+
+export interface CurrentCash {
+  session: CashSession | null
+  lastCountedCash: number | null
+}
+
+export type ExpenseCategory =
+  | 'Rent'
+  | 'Electricity'
+  | 'Water'
+  | 'NaturalGas'
+  | 'BottledGas'
+  | 'Salary'
+  | 'Internet'
+  | 'Tax'
+  | 'Maintenance'
+  | 'Cleaning'
+  | 'Packaging'
+  | 'Other'
+
+export interface Expense {
+  id: number
+  date: string
+  category: ExpenseCategory
+  amount: number
+  method: PaymentMethod
+  description: string | null
+  createdAt: string
+  createdBy: string | null
+}
+
+export interface ExpenseCategoryTotal {
+  category: ExpenseCategory
+  total: number
+}
+
+export interface ExpenseList {
+  expenses: Expense[]
+  total: number
+  byCategory: ExpenseCategoryTotal[]
 }
