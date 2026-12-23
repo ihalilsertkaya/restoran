@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import { useOrder, useSales } from '../api/queries'
 import type { OrderChannel, OrderStatus, PaymentMethod, SaleRow, SalesFilter } from '../api/types'
 import { formatMoney, formatTime, METHOD_LABELS, toDateInput } from '../format'
+import { ExcelLink } from '@/components/ExcelLink'
 import { AuditHistory, CorrectionDialog, OrderActions, PaymentActions, type Correction } from './sales/SaleCorrections'
 
 const CHANNEL_LABELS: Record<OrderChannel, string> = { DineIn: 'Masa', Takeaway: 'Paket', Trendyol: 'Trendyol' }
@@ -92,7 +93,10 @@ export default function SalesPage() {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4">
-      <h1 className="text-xl font-semibold">Satışlar</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold">Satışlar</h1>
+        <ExcelLink from={from} to={to} />
+      </div>
 
       <Card className="gap-3 p-4">
         <div className="flex flex-wrap gap-2">

@@ -1,5 +1,6 @@
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { ExcelLink } from '@/components/ExcelLink'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -58,7 +59,10 @@ export default function PeriodReportPage() {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4">
-      <h1 className="text-xl font-semibold">Raporlar</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold">Raporlar</h1>
+        <ExcelLink from={from} to={to} />
+      </div>
 
       <Card>
         <CardContent className="flex flex-col gap-3">
