@@ -602,3 +602,21 @@ export interface ExpenseList {
   total: number
   byCategory: ExpenseCategoryTotal[]
 }
+
+/** Personel raporu satırı. */
+export interface StaffRow {
+  user: string
+  ordersOpened: number
+  itemsAdded: number
+  addedAmount: number
+  itemsRemoved: number
+  removedAmount: number
+  itemsCancelled: number
+  cancelledAmount: number
+  complimentaryAmount: number
+  ordersCancelled: number
+  ordersCancelledAmount: number
+  paymentCount: number
+  paymentTotal: number
+  corrections: number
+}

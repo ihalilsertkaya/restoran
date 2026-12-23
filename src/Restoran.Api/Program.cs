@@ -102,6 +102,7 @@ api.MapOrderTransferEndpoints();
 api.MapCashEndpoints();
 api.MapExpenseEndpoints();
 api.MapReportEndpoints();
+api.MapStaffReport();
 api.MapSalesEndpoints();
 api.MapAccountEndpoints();
 api.MapPrintingEndpoints();

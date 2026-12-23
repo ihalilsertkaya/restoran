@@ -2,16 +2,19 @@ import { useSearchParams } from 'react-router'
 import { cn } from '@/lib/utils'
 import PeriodReportPage from './PeriodReportPage'
 import ReportPage from './ReportPage'
+import StaffReportPage from './StaffReportPage'
 
 const VIEWS = [
   { value: 'day', label: 'Gün sonu' },
   { value: 'period', label: 'Haftalık / aylık' },
+  { value: 'staff', label: 'Personel' },
 ] as const
 
 /** Gün sonu ve dönem (haftalık, aylık, aralık) raporları tek menüde. */
 export default function ReportsPage() {
   const [params, setParams] = useSearchParams()
-  const view = params.get('view') === 'period' ? 'period' : 'day'
+  const requested = params.get('view')
+  const view = requested === 'period' || requested === 'staff' ? requested : 'day'
   return (
     <div className="space-y-4">
       <div className="mx-auto flex max-w-5xl">
@@ -33,7 +36,9 @@ export default function ReportsPage() {
           ))}
         </div>
       </div>
-      {view === 'period' ? <PeriodReportPage /> : <ReportPage />}
+      {view === 'period' && <PeriodReportPage />}
+      {view === 'staff' && <StaffReportPage />}
+      {view === 'day' && <ReportPage />}
     </div>
   )
 }

@@ -21,6 +21,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<CashSession> CashSessions => Set<CashSession>();
     public DbSet<CashMovement> CashMovements => Set<CashMovement>();
     public DbSet<Expense> Expenses => Set<Expense>();
+    public DbSet<StaffActivity> StaffActivities => Set<StaffActivity>();
     public DbSet<TrendyolProductMap> TrendyolProductMaps => Set<TrendyolProductMap>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
@@ -106,6 +107,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.OpeningNote).HasMaxLength(300);
             e.Property(x => x.ClosingNote).HasMaxLength(300);
         });
+        model.Entity<StaffActivity>(e => { e.HasIndex(x => x.At); e.HasIndex(x => x.OrderId); });
         model.Entity<CashMovement>(e => e.Property(x => x.Reason).HasMaxLength(200));
         model.Entity<Expense>(e =>
         {

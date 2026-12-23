@@ -75,7 +75,7 @@ public static class OrderEndpoints
     }
 
     private static async Task<Created<OrderResponse>> CreateOrder(
-        CreateOrderRequest request, AppDbContext db, TimeProvider clock, CancellationToken ct)
+        CreateOrderRequest request, AppDbContext db, ClaimsPrincipal user, TimeProvider clock, CancellationToken ct)
     {
         if (request.TableId is int tableId)
             await EnsureTableIsFreeAsync(db, tableId, ct);
@@ -83,25 +83,27 @@ public static class OrderEndpoints
         var order = Order.Open(request.Channel, request.TableId, request.Note, Now(clock));
         db.Orders.Add(order);
         await db.SaveChangesAsync(ct);
+        db.StaffActivities.Add(new StaffActivity { At = Now(clock), User = user.Identity?.Name, Kind = StaffActivityKind.OrderOpened, OrderId = order.Id });
+        await db.SaveChangesAsync(ct);
 
         var created = await QueryOrders(db).AsNoTracking().SingleAsync(o => o.Id == order.Id, ct);
         return TypedResults.Created($"/api/orders/{order.Id}", OrderResponse.From(created));
     }
 
     private static async Task<Results<Ok<OrderResponse>, NotFound>> AddItem(
-        int id, AddItemRequest request, AppDbContext db, CancellationToken ct)
+        int id, AddItemRequest request, AppDbContext db, ClaimsPrincipal user, CancellationToken ct)
     {
         var product = await db.Products.Include(p => p.OptionGroups).ThenInclude(g => g.Options)
             .FirstOrDefaultAsync(p => p.Id == request.ProductId, ct)
             ?? throw new DomainException("Ürün bulunamadı.");
         var options = product.ChooseOptions(request.OptionIds ?? []);
 
-        return await UpdateAsync(db, id, o => o.AddItem(product, request.Quantity, request.Note, options), ct);
+        return await UpdateAsync(db, user, id, o => o.AddItem(product, request.Quantity, request.Note, options), ct);
     }
 
     private static Task<Results<Ok<OrderResponse>, NotFound>> ChangeItem(
         int id, int itemId, ChangeItemRequest request, AppDbContext db, ClaimsPrincipal user, CancellationToken ct) =>
-        UpdateAsync(db, id, o =>
+        UpdateAsync(db, user, id, o =>
         {
             if (request.IsComplimentary is not null)
                 user.EnsureCashier("İkram");
@@ -114,23 +116,23 @@ public static class OrderEndpoints
         }, ct);
 
     private static Task<Results<Ok<OrderResponse>, NotFound>> RemoveOneProduct(
-        int id, int productId, AppDbContext db, CancellationToken ct) =>
-        UpdateAsync(db, id, o => o.RemoveOneOf(productId), ct);
+        int id, int productId, AppDbContext db, ClaimsPrincipal user, CancellationToken ct) =>
+        UpdateAsync(db, user, id, o => o.RemoveOneOf(productId), ct);
 
-    private static Task<Results<Ok<OrderResponse>, NotFound>> CancelItem(int id, int itemId, AppDbContext db, CancellationToken ct) =>
-        UpdateAsync(db, id, o => o.CancelItem(itemId), ct);
+    private static Task<Results<Ok<OrderResponse>, NotFound>> CancelItem(int id, int itemId, AppDbContext db, ClaimsPrincipal user, CancellationToken ct) =>
+        UpdateAsync(db, user, id, o => o.CancelItem(itemId), ct);
 
     private static Task<Results<Ok<OrderResponse>, NotFound>> ApplyDiscount(
         int id, DiscountRequest request, AppDbContext db, ClaimsPrincipal user, CancellationToken ct)
     {
         user.EnsureCashier("İndirim");
-        return UpdateAsync(db, id, o => o.ApplyDiscount(request.Kind, request.Value), ct);
+        return UpdateAsync(db, user, id, o => o.ApplyDiscount(request.Kind, request.Value), ct);
     }
 
     private static Task<Results<Ok<OrderResponse>, NotFound>> RemoveDiscount(int id, AppDbContext db, ClaimsPrincipal user, CancellationToken ct)
     {
         user.EnsureCashier("İndirim");
-        return UpdateAsync(db, id, o => o.RemoveDiscount(), ct);
+        return UpdateAsync(db, user, id, o => o.RemoveDiscount(), ct);
     }
 
     private static async Task<Results<Ok<OrderResponse>, NotFound>> AddPayment(
@@ -138,7 +140,7 @@ public static class OrderEndpoints
     {
         var customer = await FindDebtCustomerAsync(request.Method, request.AccountId, db, user, ct);
         var now = Now(clock);
-        return await UpdateAsync(db, id, o =>
+        return await UpdateAsync(db, user, id, o =>
         {
             var payment = o.AddPayment(request.Amount, request.Method, now, customer?.Id, user.Identity?.Name);
             ChargeCustomer(db, customer, o, payment.Amount, now, user);
@@ -151,7 +153,7 @@ public static class OrderEndpoints
     {
         var customer = await FindDebtCustomerAsync(request.Method, request.AccountId, db, user, ct);
         var now = Now(clock);
-        return await UpdateAsync(db, id, o =>
+        return await UpdateAsync(db, user, id, o =>
         {
             var payment = o.PayItems(request.Items.Select(i => (i.ItemId, i.Quantity)), request.Method, now, customer?.Id, user.Identity?.Name);
             ChargeCustomer(db, customer, o, payment.Amount, now, user);
@@ -187,21 +189,21 @@ public static class OrderEndpoints
     }
 
     private static Task<Results<Ok<OrderResponse>, NotFound>> CloseWithoutPayment(
-        int id, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
-        UpdateAsync(db, id, o => o.CloseWithoutPayment(Now(clock)), ct);
+        int id, AppDbContext db, ClaimsPrincipal user, TimeProvider clock, CancellationToken ct) =>
+        UpdateAsync(db, user, id, o => o.CloseWithoutPayment(Now(clock)), ct);
 
     private static Task<Results<Ok<OrderResponse>, NotFound>> CancelOrder(
         int id, AppDbContext db, ClaimsPrincipal user, TimeProvider clock, CancellationToken ct)
     {
         user.EnsureCashier("Sipariş iptali");
-        return UpdateAsync(db, id, o => o.Cancel(Now(clock)), ct);
+        return UpdateAsync(db, user, id, o => o.Cancel(Now(clock)), ct);
     }
 
     private static async Task<Results<Ok<OrderResponse>, NotFound>> MoveToTable(
-        int id, MoveOrderRequest request, AppDbContext db, CancellationToken ct)
+        int id, MoveOrderRequest request, AppDbContext db, ClaimsPrincipal user, CancellationToken ct)
     {
         await EnsureTableIsFreeAsync(db, request.TableId, ct);
-        var result = await UpdateAsync(db, id, o => o.MoveToTable(request.TableId), ct);
+        var result = await UpdateAsync(db, user, id, o => o.MoveToTable(request.TableId), ct);
         if (result.Result is NotFound)
             return result;
 
@@ -212,13 +214,15 @@ public static class OrderEndpoints
 
     /// <summary>Siparişi yükler, iş kuralını uygular, kaydeder ve güncel halini döndürür.</summary>
     private static async Task<Results<Ok<OrderResponse>, NotFound>> UpdateAsync(
-        AppDbContext db, int id, Action<Order> change, CancellationToken ct)
+        AppDbContext db, ClaimsPrincipal user, int id, Action<Order> change, CancellationToken ct)
     {
         var order = await QueryOrders(db).FirstOrDefaultAsync(o => o.Id == id, ct);
         if (order is null)
             return TypedResults.NotFound();
 
+        var before = StaffActivityLog.Snapshot(order);
         change(order);
+        StaffActivityLog.Record(db, order, before, user.Identity?.Name, DateTime.UtcNow);
         await KitchenSettings.ApplyAsync(db, order, ct);
         await db.SaveChangesAsync(ct);
 

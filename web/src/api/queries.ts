@@ -8,6 +8,7 @@ import type {
   Category,
   Claim,
   DailyReport,
+  StaffRow,
   CashSession,
   CurrentCash,
   ExpenseList,
@@ -138,6 +139,14 @@ export const useExpenses = (from: string, to: string) =>
   useQuery({
     queryKey: [...keys.expenses, from, to],
     queryFn: () => api.get<ExpenseList>(`/expenses?from=${from}&to=${to}`),
+    placeholderData: keepPreviousData,
+    enabled: !!from && !!to && from <= to,
+  })
+
+export const useStaffReport = (from: string, to: string) =>
+  useQuery({
+    queryKey: ['report', 'staff', from, to],
+    queryFn: () => api.get<StaffRow[]>(`/reports/staff?from=${from}&to=${to}`),
     placeholderData: keepPreviousData,
     enabled: !!from && !!to && from <= to,
   })
