@@ -1,7 +1,7 @@
-import { ChartColumn, ChefHat, Contact, LayoutGrid, Package, LogOut, ReceiptText, Settings, ShoppingBag, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react'
+import { CalendarClock, ChartColumn, ChefHat, Contact, LayoutGrid, Package, ReceiptText, Settings, ShoppingBag, UtensilsCrossed, Wallet } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
-import { NavLink, Route, Routes, useMatch } from 'react-router'
-import { Button } from '@/components/ui/button'
+import { Route, Routes, useMatch } from 'react-router'
+import { BottomNav, MobileHeader, SideNav, type NavItem } from '@/components/AppNav'
 import { Toaster } from '@/components/ui/sonner'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -25,17 +25,18 @@ import TrendyolPage from './pages/trendyol/TrendyolPage'
 
 type Access = 'all' | 'cashier' | 'admin'
 
-const NAV: { to: string; label: string; short: string; icon: LucideIcon; access: Access }[] = [
-  { to: '/', label: 'Masalar', short: 'Masalar', icon: LayoutGrid, access: 'all' },
-  { to: '/kitchen', label: 'Mutfak', short: 'Mutfak', icon: ChefHat, access: 'all' },
-  { to: '/trendyol', label: 'Trendyol', short: 'Trendyol', icon: ShoppingBag, access: 'cashier' },
-  { to: '/finance', label: 'Finans', short: 'Finans', icon: Wallet, access: 'cashier' },
-  { to: '/customers', label: 'Müşteriler', short: 'Müşteri', icon: Contact, access: 'cashier' },
-  { to: '/stock', label: 'Stok', short: 'Stok', icon: Package, access: 'cashier' },
-  { to: '/sales', label: 'Satışlar', short: 'Satışlar', icon: ReceiptText, access: 'cashier' },
-  { to: '/report', label: 'Raporlar', short: 'Raporlar', icon: ChartColumn, access: 'cashier' },
-  { to: '/menu', label: 'Menü ve Masalar', short: 'Menü', icon: UtensilsCrossed, access: 'admin' },
-  { to: '/settings', label: 'Ayarlar', short: 'Ayarlar', icon: Settings, access: 'admin' },
+const NAV: (Omit<NavItem, 'badge'> & { access: Access })[] = [
+  { to: '/', label: 'Masalar', short: 'Masalar', icon: LayoutGrid, group: 'service', access: 'all' },
+  { to: '/kitchen', label: 'Mutfak', short: 'Mutfak', icon: ChefHat, group: 'service', access: 'all' },
+  { to: '/reservations', label: 'Rezervasyon', short: 'Rezerv.', icon: CalendarClock, group: 'service', access: 'all' },
+  { to: '/trendyol', label: 'Trendyol', short: 'Trendyol', icon: ShoppingBag, group: 'service', access: 'cashier' },
+  { to: '/finance', label: 'Finans', short: 'Finans', icon: Wallet, group: 'cash', access: 'cashier' },
+  { to: '/sales', label: 'Satışlar', short: 'Satışlar', icon: ReceiptText, group: 'cash', access: 'cashier' },
+  { to: '/customers', label: 'Müşteriler', short: 'Müşteri', icon: Contact, group: 'cash', access: 'cashier' },
+  { to: '/stock', label: 'Stok', short: 'Stok', icon: Package, group: 'manage', access: 'cashier' },
+  { to: '/report', label: 'Raporlar', short: 'Raporlar', icon: ChartColumn, group: 'manage', access: 'cashier' },
+  { to: '/menu', label: 'Menü ve Masalar', short: 'Menü', icon: UtensilsCrossed, group: 'manage', access: 'admin' },
+  { to: '/settings', label: 'Ayarlar', short: 'Ayarlar', icon: Settings, group: 'manage', access: 'admin' },
 ]
 
 /** Kısa iki tonluk uyarı sesi (ses dosyası gerekmez). Tarayıcı, sayfaya hiç dokunulmadıysa sesi engelleyebilir. */
@@ -111,87 +112,34 @@ function Shell() {
   const guard = (access: Access, page: ReactNode) =>
     allowed(access) ? page : <p className="p-8 text-center text-muted-foreground">Bu sayfayı görme yetkiniz yok.</p>
 
+  const userInfo = { name: auth.user.name, role: ROLE_LABELS[auth.user.role], onLogout: auth.logout }
+
   return (
-    <>
-      {!isOrderScreen && (
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-card px-4">
-          <span className="flex items-center gap-2 font-semibold">
-            <UtensilsCrossed className="size-5 text-primary" /> Restoran
-          </span>
-          <nav className="no-scrollbar hidden min-w-0 flex-1 gap-1 overflow-x-auto sm:flex">
-            {nav.map(({ to, label, short, icon: Icon, badge }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={to === '/'}
-                className={({ isActive }) =>
-                  cn(
-                    'flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground',
-                    isActive && 'bg-muted text-foreground',
-                  )
-                }
-              >
-                <Icon className="size-4" />
-                <span className="2xl:hidden">{short}</span>
-                <span className="hidden 2xl:inline">{label}</span>
-                {badge > 0 && <span className="rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground">{badge}</span>}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="ml-auto flex items-center gap-2">
-            <div className="text-right leading-tight">
-              <p className="text-sm font-medium">{auth.user.name}</p>
-              <p className="text-xs text-muted-foreground">{ROLE_LABELS[auth.user.role]}</p>
-            </div>
-            <Button variant="ghost" size="icon-lg" onClick={auth.logout} aria-label="Çıkış yap" title="Çıkış yap">
-              <LogOut />
-            </Button>
-          </div>
-        </header>
-      )}
-
-      <main className={cn('mx-auto max-w-screen-2xl', !isOrderScreen && 'p-4 pb-24 sm:pb-6')}>
-        <Routes>
-          <Route path="/" element={<TablesPage />} />
-          <Route path="/orders/:id" element={<OrderPage />} />
-          <Route path="/kitchen" element={<KitchenDisplayPage />} />
-          <Route path="/reservations" element={<ReservationsPage />} />
-          <Route path="/trendyol" element={guard('cashier', <TrendyolPage />)} />
-          <Route path="/finance" element={guard('cashier', <FinanceHub />)} />
-          <Route path="/finance/:id" element={guard('cashier', <AccountPage />)} />
-          <Route path="/customers" element={guard('cashier', <CustomersPage />)} />
-          <Route path="/stock" element={guard('cashier', <StockPage />)} />
-          <Route path="/sales" element={guard('cashier', <SalesPage />)} />
-          <Route path="/report" element={guard('cashier', <ReportsPage />)} />
-          <Route path="/menu" element={guard('admin', <ManagePage />)} />
-          <Route path="/settings" element={guard('admin', <SettingsPage />)} />
-          <Route path="*" element={<p className="text-muted-foreground">Sayfa bulunamadı.</p>} />
-        </Routes>
-      </main>
-
-      {/* Telefonda menü alt çubukta durur (garsonda tek sayfa olduğu için gösterilmez). */}
-      {!isOrderScreen && nav.length > 1 && (
-        <nav
-          className="pb-safe no-scrollbar fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t bg-card pt-2 sm:hidden"
-        >
-          {nav.map(({ to, short, icon: Icon, badge }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              className={({ isActive }) =>
-                cn('relative flex min-w-16 flex-1 shrink-0 flex-col items-center gap-1 text-[11px] font-medium text-muted-foreground', isActive && 'text-primary')
-              }
-            >
-              <Icon className="size-5" />
-              {badge > 0 && (
-                <span className="absolute top-[-4px] right-[22%] rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">{badge}</span>
-              )}
-              {short}
-            </NavLink>
-          ))}
-        </nav>
-      )}
-    </>
+    <div className={cn(!isOrderScreen && 'sm:flex')}>
+      {!isOrderScreen && <SideNav items={nav} user={userInfo} />}
+      <div className="min-w-0 flex-1">
+        {!isOrderScreen && <MobileHeader user={userInfo} />}
+        <main className={cn('mx-auto max-w-screen-2xl', !isOrderScreen && 'p-4 pb-24 sm:pb-6')}>
+          <Routes>
+            <Route path="/" element={<TablesPage />} />
+            <Route path="/orders/:id" element={<OrderPage />} />
+            <Route path="/kitchen" element={<KitchenDisplayPage />} />
+            <Route path="/reservations" element={<ReservationsPage />} />
+            <Route path="/trendyol" element={guard('cashier', <TrendyolPage />)} />
+            <Route path="/finance" element={guard('cashier', <FinanceHub />)} />
+            <Route path="/finance/:id" element={guard('cashier', <AccountPage />)} />
+            <Route path="/customers" element={guard('cashier', <CustomersPage />)} />
+            <Route path="/stock" element={guard('cashier', <StockPage />)} />
+            <Route path="/sales" element={guard('cashier', <SalesPage />)} />
+            <Route path="/report" element={guard('cashier', <ReportsPage />)} />
+            <Route path="/menu" element={guard('admin', <ManagePage />)} />
+            <Route path="/settings" element={guard('admin', <SettingsPage />)} />
+            <Route path="*" element={<p className="text-muted-foreground">Sayfa bulunamadı.</p>} />
+          </Routes>
+        </main>
+      </div>
+      {/* Telefonda menü alt çubukta durur. */}
+      {!isOrderScreen && <BottomNav items={nav} />}
+    </div>
   )
 }
