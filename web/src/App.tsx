@@ -1,4 +1,4 @@
-import { ChartColumn, LayoutGrid, LogOut, ReceiptText, Settings, ShoppingBag, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react'
+import { ChartColumn, Contact, LayoutGrid, LogOut, ReceiptText, Settings, ShoppingBag, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { NavLink, Route, Routes, useMatch } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { useTrendyolStatus } from './api/queries'
 import { AuthGate } from './auth'
 import { ROLE_LABELS, useAuth } from './auth-context'
+import CustomersPage from './pages/delivery/CustomersPage'
 import AccountPage from './pages/finance/AccountPage'
 import FinanceHub from './pages/finance/FinanceHub'
 import ManagePage from './pages/manage/ManagePage'
@@ -24,6 +25,7 @@ const NAV: { to: string; label: string; short: string; icon: LucideIcon; access:
   { to: '/', label: 'Masalar', short: 'Masalar', icon: LayoutGrid, access: 'all' },
   { to: '/trendyol', label: 'Trendyol', short: 'Trendyol', icon: ShoppingBag, access: 'cashier' },
   { to: '/finance', label: 'Finans', short: 'Finans', icon: Wallet, access: 'cashier' },
+  { to: '/customers', label: 'Müşteriler', short: 'Müşteri', icon: Contact, access: 'cashier' },
   { to: '/sales', label: 'Satışlar', short: 'Satışlar', icon: ReceiptText, access: 'cashier' },
   { to: '/report', label: 'Raporlar', short: 'Raporlar', icon: ChartColumn, access: 'cashier' },
   { to: '/menu', label: 'Menü ve Masalar', short: 'Menü', icon: UtensilsCrossed, access: 'admin' },
@@ -142,6 +144,7 @@ function Shell() {
           <Route path="/trendyol" element={guard('cashier', <TrendyolPage />)} />
           <Route path="/finance" element={guard('cashier', <FinanceHub />)} />
           <Route path="/finance/:id" element={guard('cashier', <AccountPage />)} />
+          <Route path="/customers" element={guard('cashier', <CustomersPage />)} />
           <Route path="/sales" element={guard('cashier', <SalesPage />)} />
           <Route path="/report" element={guard('cashier', <ReportsPage />)} />
           <Route path="/menu" element={guard('admin', <ManagePage />)} />

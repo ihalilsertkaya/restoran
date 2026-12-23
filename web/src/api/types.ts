@@ -102,6 +102,14 @@ export interface Order {
   hasKitchenChanges: boolean
   items: OrderItem[]
   payments: Payment[]
+  customerId: number | null
+  customerName: string | null
+  customerPhone: string | null
+  deliveryAddress: string | null
+  courierId: number | null
+  courierName: string | null
+  /** Kurye siparişi aldığı an (yolda). */
+  dispatchedAt: string | null
 }
 
 export type AuditAction = 'PaymentRemoved' | 'PaymentMethodChanged' | 'Reopened' | 'CancelledWithRefund'
@@ -619,4 +627,37 @@ export interface StaffRow {
   paymentCount: number
   paymentTotal: number
   corrections: number
+}
+
+/** Telefonla paket sipariş veren müşteri. */
+export interface Customer {
+  id: number
+  phone: string
+  name: string
+  address: string | null
+  directions: string | null
+  note: string | null
+  orderCount: number
+  orderTotal: number
+  lastOrderAt: string | null
+}
+
+export interface CustomerOrder {
+  id: number
+  openedAt: string
+  status: OrderStatus
+  total: number
+  items: string
+}
+
+export interface CustomerLookup {
+  customer: Customer | null
+  recentOrders: CustomerOrder[]
+}
+
+export interface Courier {
+  id: number
+  name: string
+  phone: string | null
+  isActive: boolean
 }

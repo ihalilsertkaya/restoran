@@ -9,7 +9,7 @@ using Restoran.Api.Features.Printing;
 
 namespace Restoran.Api.Features.Orders;
 
-public record CreateOrderRequest(OrderChannel Channel, int? TableId, [MaxLength(500)] string? Note);
+public record CreateOrderRequest(OrderChannel Channel, int? TableId, [MaxLength(500)] string? Note, int? CustomerId = null);
 
 /// <summary>OptionIds: ürünün seçenek grupları için seçilen seçenekler (zorunlu gruplar boş bırakılamaz).</summary>
 public record AddItemRequest(int ProductId, [Range(1, 100)] int Quantity = 1, [MaxLength(200)] string? Note = null, List<int>? OptionIds = null);
@@ -81,6 +81,8 @@ public static class OrderEndpoints
             await EnsureTableIsFreeAsync(db, tableId, ct);
 
         var order = Order.Open(request.Channel, request.TableId, request.Note, Now(clock));
+        if (request.CustomerId is int customerId)
+            order.SetCustomer(await db.Customers.FindAsync([customerId], ct) ?? throw new DomainException("Müşteri bulunamadı."));
         db.Orders.Add(order);
         await db.SaveChangesAsync(ct);
         db.StaffActivities.Add(new StaffActivity { At = Now(clock), User = user.Identity?.Name, Kind = StaffActivityKind.OrderOpened, OrderId = order.Id });

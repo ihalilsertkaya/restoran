@@ -218,6 +218,41 @@ public class Order
 
     public void RemoveDiscount() => ApplyDiscount(Domain.DiscountKind.Amount, 0);
 
+    /// <summary>Paket siparişin müşterisi (bilgiler kopyalanır; müşteri kaydı sonradan değişse de fiş aynı kalır).</summary>
+    public int? CustomerId { get; private set; }
+    public string? CustomerName { get; private set; }
+    public string? CustomerPhone { get; private set; }
+    public string? DeliveryAddress { get; private set; }
+    public int? CourierId { get; private set; }
+    public string? CourierName { get; private set; }
+
+    /// <summary>Kurye siparişi aldığında (yola çıktı).</summary>
+    public DateTime? DispatchedAt { get; private set; }
+
+    public void SetCustomer(Customer customer)
+    {
+        if (Channel != OrderChannel.Takeaway)
+            throw new DomainException("Müşteri yalnızca paket siparişe eklenir.");
+        if (Status == OrderStatus.Cancelled)
+            throw new DomainException("İptal edilmiş siparişe müşteri eklenemez.");
+        CustomerId = customer.Id;
+        CustomerName = customer.Name;
+        CustomerPhone = customer.Phone;
+        DeliveryAddress = string.IsNullOrWhiteSpace(customer.FullAddress) ? null : customer.FullAddress;
+    }
+
+    /// <summary>Kurye atanınca sipariş "yolda" sayılır; kurye kaldırılırsa geri alınır.</summary>
+    public void AssignCourier(Courier? courier, DateTime now)
+    {
+        if (Channel != OrderChannel.Takeaway)
+            throw new DomainException("Kurye yalnızca paket siparişe atanır.");
+        if (Status == OrderStatus.Cancelled)
+            throw new DomainException("İptal edilmiş siparişe kurye atanamaz.");
+        CourierId = courier?.Id;
+        CourierName = courier?.Name;
+        DispatchedAt = courier is null ? null : now;
+    }
+
     public void MoveToTable(int tableId)
     {
         EnsureOpen();

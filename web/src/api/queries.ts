@@ -8,6 +8,7 @@ import type {
   Category,
   Claim,
   DailyReport,
+  Courier,
   StaffRow,
   CashSession,
   CurrentCash,
@@ -151,6 +152,8 @@ export const useStaffReport = (from: string, to: string) =>
     enabled: !!from && !!to && from <= to,
   })
 
+export const useCouriers = () => useQuery({ queryKey: ['couriers'], queryFn: () => api.get<Courier[]>('/couriers') })
+
 export const useKitchenMode = () =>
   useQuery({
     queryKey: keys.kitchen,
@@ -193,7 +196,7 @@ export const useSystemStatus = () =>
   useQuery({ queryKey: keys.systemStatus, queryFn: () => api.get<StatusCheck[]>('/system/status'), gcTime: 0 })
 
 export const orderApi = {
-  create: (channel: OrderChannel, tableId?: number) => api.post<Order>('/orders', { channel, tableId }),
+  create: (channel: OrderChannel, tableId?: number, customerId?: number) => api.post<Order>('/orders', { channel, tableId, customerId }),
   addItem: (id: number, productId: number, options?: { note?: string; optionIds?: number[]; quantity?: number }) =>
     api.post<Order>(`/orders/${id}/items`, {
       productId,

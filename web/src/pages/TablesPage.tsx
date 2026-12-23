@@ -1,5 +1,6 @@
 import { Clock, ShoppingBag } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { PackageOrderDialog } from './delivery/PackageOrderDialog'
 import { useNavigate } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -22,6 +23,7 @@ export default function TablesPage() {
   const navigate = useNavigate()
   const now = useNow()
   const [area, setArea] = useState(ALL)
+  const [packageOpen, setPackageOpen] = useState(false)
 
   if (tables.isPending) return <TablesSkeleton />
   if (tables.isError) return <p className="text-destructive">Masalar yüklenemedi: {tables.error.message}</p>
@@ -38,9 +40,6 @@ export default function TablesPage() {
     openOrder.mutate(() => orderApi.create('DineIn', table.id), { onSuccess: (order) => navigate(`/orders/${order.id}`) })
   }
 
-  function newPackageOrder() {
-    openOrder.mutate(() => orderApi.create('Takeaway'), { onSuccess: (order) => navigate(`/orders/${order.id}`) })
-  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -53,7 +52,7 @@ export default function TablesPage() {
             Açık hesap <b className="ml-1">{formatMoney(openTotal)}</b>
           </Badge>
         </div>
-        <Button size="lg" className="h-11 px-4" onClick={newPackageOrder} disabled={openOrder.isPending}>
+        <Button size="lg" className="h-11 px-4" onClick={() => setPackageOpen(true)} disabled={openOrder.isPending}>
           <ShoppingBag /> Paket sipariş
         </Button>
       </div>
@@ -114,7 +113,8 @@ export default function TablesPage() {
             {packageOrders.map((order) => (
               <Tile
                 key={order.id}
-                title={`${order.channel === 'Trendyol' ? 'Trendyol' : 'Paket'} #${order.id}`}
+                title={order.customerName ?? `${order.channel === 'Trendyol' ? 'Trendyol' : 'Paket'} #${order.id}`}
+                subtitle={order.courierName ? `Yolda · ${order.courierName}` : undefined}
                 amount={order.total}
                 openedAt={order.openedAt}
                 now={now}
@@ -124,6 +124,7 @@ export default function TablesPage() {
           </TileGrid>
         </section>
       )}
+      <PackageOrderDialog open={packageOpen} onClose={() => setPackageOpen(false)} />
     </div>
   )
 }
@@ -135,6 +136,7 @@ function TileGrid({ children }: { children: ReactNode }) {
 /** Masa / paket kartı. amount null ise masa boştur. */
 function Tile({
   title,
+  subtitle,
   amount,
   openedAt,
   now,
@@ -142,6 +144,7 @@ function Tile({
   onClick,
 }: {
   title: string
+  subtitle?: string
   amount: number | null
   openedAt: string | null
   now: number
@@ -161,7 +164,10 @@ function Tile({
         late && 'border-destructive/40 bg-destructive/5',
       )}
     >
-      <span className="text-base font-semibold">{title}</span>
+      <span className="w-full min-w-0">
+        <span className="block truncate text-base font-semibold">{title}</span>
+        {subtitle && <span className="block truncate text-xs text-muted-foreground">{subtitle}</span>}
+      </span>
       {occupied ? (
         <>
           <span className="text-xl font-bold">{formatMoney(amount)}</span>

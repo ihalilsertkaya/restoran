@@ -43,7 +43,14 @@ public record OrderResponse(
     /// <summary>Mutfağa gidecek bir değişiklik (yeni ya da iptal) var mı.</summary>
     bool HasKitchenChanges,
     IReadOnlyList<OrderItemResponse> Items,
-    IReadOnlyList<PaymentResponse> Payments)
+    IReadOnlyList<PaymentResponse> Payments,
+    int? CustomerId = null,
+    string? CustomerName = null,
+    string? CustomerPhone = null,
+    string? DeliveryAddress = null,
+    int? CourierId = null,
+    string? CourierName = null,
+    DateTime? DispatchedAt = null)
 {
     public static OrderResponse From(Order o) => new(
         o.Id, o.Channel, o.TableId, o.Table?.Name, o.Status, o.Note, o.OpenedAt, o.ClosedAt,
@@ -54,5 +61,6 @@ public record OrderResponse(
                 i.Id, i.ProductId, i.ProductName, i.UnitPrice, i.Quantity, i.LineTotal, i.Note,
                 i.IsCancelled, i.IsComplimentary, i.KitchenDelta, i.SettledQuantity, i.Options))
             .ToList(),
-        o.Payments.Select(p => new PaymentResponse(p.Id, p.Amount, p.Method, p.PaidAt, p.TakenBy)).ToList());
+        o.Payments.Select(p => new PaymentResponse(p.Id, p.Amount, p.Method, p.PaidAt, p.TakenBy)).ToList(),
+        o.CustomerId, o.CustomerName, o.CustomerPhone, o.DeliveryAddress, o.CourierId, o.CourierName, o.DispatchedAt);
 }

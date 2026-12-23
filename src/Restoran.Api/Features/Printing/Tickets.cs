@@ -27,6 +27,8 @@ public static class Tickets
         p.Line($"#{order.Id} · {localNow:HH:mm}{(waiter is null ? "" : $" · {waiter}")}");
         if (order.External is { } external)
             p.Bold().Line($"{external.Source} sipariş {external.OrderCode ?? external.OrderNumber}").Bold(false);
+        if (order.CustomerName is not null)
+            p.Bold().Wrapped($"{order.CustomerName} · {order.CustomerPhone}").Bold(false);
         if (order.Note is not null)
             p.Bold().Wrapped($"Sipariş notu: {order.Note}").Bold(false);
         p.Left().Separator('=');
@@ -66,6 +68,14 @@ public static class Tickets
         if (settings.RestaurantName is not null)
             p.Big().Bold().Wrapped(settings.RestaurantName, width: p.Width / 2).Big(false).Bold(false);
         p.Line($"{Title(order)} · Adisyon #{order.Id}");
+        if (order.CustomerName is not null)
+        {
+            p.Bold().Wrapped($"{order.CustomerName} · {order.CustomerPhone}").Bold(false);
+            if (order.DeliveryAddress is not null)
+                p.Wrapped(order.DeliveryAddress);
+            if (order.CourierName is not null)
+                p.Line($"Kurye: {order.CourierName}");
+        }
         p.Line($"{localNow:dd.MM.yyyy HH:mm}{(waiter is null ? "" : $" · {waiter}")}");
         p.Left().Separator();
 

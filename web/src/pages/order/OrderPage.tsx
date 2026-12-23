@@ -148,6 +148,7 @@ export default function OrderPage() {
 
 function orderTitle(order: Order) {
   if (order.tableName) return order.tableName
+  if (order.customerName) return `Paket #${order.id} · ${order.customerName}`
   return `${order.channel === 'Trendyol' ? 'Trendyol' : 'Paket'} #${order.id}`
 }
 

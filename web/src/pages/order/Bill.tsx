@@ -11,6 +11,7 @@ import { orderApi, useOrderMutation } from '../../api/queries'
 import type { Order, OrderItem } from '../../api/types'
 import { useAuth } from '../../auth-context'
 import { formatMoney, formatTime, METHOD_LABELS } from '../../format'
+import { DeliveryPanel } from '../delivery/DeliveryPanel'
 import type { OrderDialog } from './OrderPage'
 import { kitchenSummary, useSendToKitchen } from './useSendToKitchen'
 
@@ -51,6 +52,7 @@ export function Bill({ order, onOpen }: { order: Order; onOpen: (dialog: OrderDi
   return (
     <div className="flex h-full flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto px-4">
+        {order.channel === 'Takeaway' && <DeliveryPanel order={order} />}
         {!hasItems && <p className="py-10 text-center text-muted-foreground">Menüden ürün seçin.</p>}
         <ul className="divide-y">
           {order.items.map((item) => (

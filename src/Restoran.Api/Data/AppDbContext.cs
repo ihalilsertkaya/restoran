@@ -22,6 +22,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<CashMovement> CashMovements => Set<CashMovement>();
     public DbSet<Expense> Expenses => Set<Expense>();
     public DbSet<StaffActivity> StaffActivities => Set<StaffActivity>();
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Courier> Couriers => Set<Courier>();
     public DbSet<TrendyolProductMap> TrendyolProductMaps => Set<TrendyolProductMap>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
@@ -56,6 +58,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         model.Entity<Order>(e =>
         {
             e.HasOne(o => o.Table).WithMany().OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(o => o.CustomerId);
+            e.Property(o => o.DeliveryAddress).HasMaxLength(620);
             e.HasMany(o => o.Items).WithOne().HasForeignKey(i => i.OrderId);
             e.HasMany(o => o.Payments).WithOne().HasForeignKey(p => p.OrderId);
             e.Ignore(o => o.KitchenChanges); // hesaplanan liste, tablo ilişkisi değil
@@ -107,6 +111,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.OpeningNote).HasMaxLength(300);
             e.Property(x => x.ClosingNote).HasMaxLength(300);
         });
+        model.Entity<Customer>(e =>
+        {
+            e.HasIndex(x => x.Phone).IsUnique();
+            e.Property(x => x.Phone).HasMaxLength(20);
+            e.Property(x => x.Address).HasMaxLength(300);
+            e.Property(x => x.Directions).HasMaxLength(300);
+            e.Property(x => x.Note).HasMaxLength(300);
+        });
+        model.Entity<Courier>(e => e.Property(x => x.Phone).HasMaxLength(30));
         model.Entity<StaffActivity>(e => { e.HasIndex(x => x.At); e.HasIndex(x => x.OrderId); });
         model.Entity<CashMovement>(e => e.Property(x => x.Reason).HasMaxLength(200));
         model.Entity<Expense>(e =>
