@@ -35,11 +35,21 @@ public class SiteMenuTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var admin = await factory.LoginAsync(UserRole.Admin);
         var first = await admin.GetStringAsync("/api/settings/site-menu/files/guncelle.php");
         var again = await admin.GetStringAsync("/api/settings/site-menu/files/guncelle.php");
-        var renewed = await admin.GetStringAsync("/api/settings/site-menu/files/guncelle.php?renew=true");
         Assert.StartsWith("<?php", first);
         Assert.Matches("const MENU_KEY = '[0-9a-f]{48}';", first);
         Assert.Equal(first, again);
+        var key = (await admin.GetFromJsonAsync<SiteMenuKey>("/api/settings/site-menu/key", OrderFlowTests.Json))!.Key;
+        Assert.Contains($"'{key}'", first);
+
+        // Yenilenince eski dosya geçersiz olur ve durum "yeni dosyayı yükleyin" der.
+        var renewedStatus = await (await admin.PostAsync("/api/settings/site-menu/renew-key", null)).Content.ReadFromJsonAsync<SiteMenuStatus>(OrderFlowTests.Json);
+        Assert.Contains("Anahtar yenilendi", renewedStatus!.LastError);
+        var renewed = await admin.GetStringAsync("/api/settings/site-menu/files/guncelle.php");
         Assert.NotEqual(first, renewed);
+        Assert.DoesNotContain(key, renewed);
+
+        var page = await admin.GetStringAsync("/api/settings/site-menu/files/index.html");
+        Assert.Contains("menu.json", page);
 
         var js = await admin.GetStringAsync("/api/settings/site-menu/files/menu.js");
         Assert.Contains("var menuData", js);
@@ -51,6 +61,7 @@ public class SiteMenuTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         var cashier = await factory.LoginAsync(UserRole.Cashier);
         Assert.Equal(HttpStatusCode.Forbidden, (await cashier.GetAsync("/api/settings/site-menu/files/guncelle.php")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await cashier.GetAsync("/api/settings/site-menu/key")).StatusCode);
     }
 
     private static async Task<T> Post<T>(HttpClient client, string url, object body)

@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 
 namespace Restoran.Api.Features.SiteMenu;
@@ -8,7 +9,8 @@ public static class SiteFiles
     public static string UpdatePhp(string secret) => $$"""
         <?php
         // Restoran programından gelen menüyü bu klasöre menu.json olarak kaydeder.
-        // Anahtar programın Ayarlar > Site menüsü bölümünde oluşturuldu. Bu dosyayı kimseyle paylaşmayın.
+        // Anahtar programın Menü ve Masalar > QR menü > Web sitesindeki menü bölümündedir; orada yenilenirse bu dosya da yenilenmelidir.
+        // Bu dosyayı kimseyle paylaşmayın.
         const MENU_KEY = '{{secret}}';
 
         header('Content-Type: application/json; charset=utf-8');
@@ -90,4 +92,78 @@ public static class SiteFiles
         })();
 
         """;
+
+    /// <summary>Sitesi olmayanlar için tek dosyalık menü sayfası: aynı klasördeki menu.json'u okur.</summary>
+    public static string MenuPage(string? restaurantName)
+    {
+        var title = HtmlEncoder.Default.Encode(string.IsNullOrWhiteSpace(restaurantName) ? "Menü" : restaurantName);
+        return $$"""
+            <!doctype html>
+            <html lang="tr">
+            <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>{{(title == "Menü" ? "Menü" : title + " · Menü")}}</title>
+            <style>
+              :root { --c: #0f766e; --bg: #f6f7f7; --card: #fff; --muted: #6b7280; --line: #e5e7eb; }
+              * { box-sizing: border-box; }
+              body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: #111827; }
+              header { text-align: center; padding: 28px 16px 12px; }
+              h1 { margin: 0; font-size: 1.6rem; }
+              header p { margin: 4px 0 0; color: var(--muted); font-size: .9rem; }
+              nav { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; overflow-x: auto; padding: 10px 16px; background: rgba(246,247,247,.95); border-bottom: 1px solid var(--line); scrollbar-width: none; }
+              nav a { flex: 0 0 auto; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: inherit; text-decoration: none; font-size: .9rem; }
+              main { max-width: 640px; margin: 0 auto; padding: 0 16px 40px; }
+              section { scroll-margin-top: 64px; }
+              h2 { margin: 24px 0 10px; font-size: 1.15rem; }
+              ul { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+              li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
+              li:first-child { border-top: 0; }
+              .price { color: var(--c); font-weight: 600; white-space: nowrap; }
+              .out { opacity: .5; }
+              .out .price { color: #b91c1c; font-weight: 500; }
+              .msg { text-align: center; color: var(--muted); padding: 40px 0; }
+            </style>
+            </head>
+            <body>
+            <header><h1>{{title}}</h1><p id="updated"></p></header>
+            <nav id="nav"></nav>
+            <main id="menu"><p class="msg">Menü yükleniyor…</p></main>
+            <script>
+            (function () {
+              function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+              function price(n) { return Number(n).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) + ' ₺'; }
+              function render(data) {
+                var nav = document.getElementById('nav'), menu = document.getElementById('menu');
+                nav.textContent = ''; menu.textContent = '';
+                data.categories.forEach(function (c, i) {
+                  if (!c.items || !c.items.length) return;
+                  var link = el('a', null, c.category); link.href = '#k' + i; nav.appendChild(link);
+                  var section = el('section'); section.id = 'k' + i;
+                  section.appendChild(el('h2', null, c.category));
+                  var list = el('ul');
+                  c.items.forEach(function (item) {
+                    var row = el('li', item.available ? '' : 'out');
+                    row.appendChild(el('span', null, item.name));
+                    row.appendChild(el('span', 'price', item.available ? price(item.price) : 'Tükendi'));
+                    list.appendChild(row);
+                  });
+                  section.appendChild(list); menu.appendChild(section);
+                });
+                if (data.updatedAt) document.getElementById('updated').textContent = 'Güncelleme: ' + new Date(data.updatedAt).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+              }
+              function load() {
+                fetch('menu.json?t=' + Date.now()).then(function (r) { if (!r.ok) throw r; return r.json(); }).then(render).catch(function () {
+                  if (!document.querySelector('section')) document.getElementById('menu').innerHTML = '<p class="msg">Menü henüz yüklenmedi.</p>';
+                });
+              }
+              load();
+              setInterval(load, 5 * 60 * 1000);
+            })();
+            </script>
+            </body>
+            </html>
+
+            """;
+    }
 }

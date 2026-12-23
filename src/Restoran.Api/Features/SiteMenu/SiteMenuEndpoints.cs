@@ -4,10 +4,13 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Restoran.Api.Common;
 using Restoran.Api.Data;
 using Restoran.Api.Domain;
+using Restoran.Api.Features.Printing;
 
 namespace Restoran.Api.Features.SiteMenu;
 
 public record SiteMenuSettingsRequest([MaxLength(300)] string? Url);
+
+public record SiteMenuKey(string Key);
 
 public record SiteMenuStatus(string? Url, bool HasKey, DateTime? LastSync, string? LastError);
 
@@ -22,7 +25,12 @@ public static class SiteMenuEndpoints
         group.MapPost("/publish", Publish);
         group.MapGet("/preview", async (AppDbContext db, TimeProvider clock, CancellationToken ct) =>
             TypedResults.Ok(await SiteMenuData.BuildAsync(db, clock.GetUtcNow().UtcDateTime, ct)));
+        group.MapGet("/key", GetKey);
+        group.MapPost("/renew-key", RenewKey);
         group.MapGet("/files/guncelle.php", DownloadPhp);
+        group.MapGet("/files/index.html", async (AppDbContext db, CancellationToken ct) =>
+            TypedResults.File(Encoding.UTF8.GetBytes(SiteFiles.MenuPage((await PrintSettings.LoadAsync(db, ct)).RestaurantName)),
+                "text/html; charset=utf-8", "index.html"));
         group.MapGet("/files/menu.js", async (AppDbContext db, TimeProvider clock, CancellationToken ct) =>
             TypedResults.File(Encoding.UTF8.GetBytes(SiteFiles.MenuJs(await SiteMenuData.BuildAsync(db, clock.GetUtcNow().UtcDateTime, ct))),
                 "text/javascript; charset=utf-8", "menu.js"));
@@ -58,20 +66,35 @@ public static class SiteMenuEndpoints
         return TypedResults.Ok(await StatusAsync(db, ct));
     }
 
-    /// <summary>
-    /// Anahtar burada (ilk kez) oluşturulur ve dosyanın içine yazılır. Yeni anahtar istenirse (new=true) eski
-    /// guncelle.php artık çalışmaz; yenisi siteye yüklenmelidir.
-    /// </summary>
-    private static async Task<FileContentHttpResult> DownloadPhp(AppDbContext db, CancellationToken ct, bool renew = false)
+    /// <summary>Anahtar yoksa oluşturur (ilk dosya indirmede ya da anahtar ilk görüntülendiğinde).</summary>
+    private static async Task<string> EnsureSecretAsync(AppDbContext db, CancellationToken ct)
     {
-        var settings = await SiteMenuData.LoadAsync(db, ct);
-        var secret = settings.GetValueOrDefault(SiteMenuData.SecretKey);
-        if (string.IsNullOrEmpty(secret) || renew)
-        {
-            secret = SiteMenuData.NewSecret();
-            await SiteMenuData.SetAsync(db, SiteMenuData.SecretKey, secret, ct);
-            await db.SaveChangesAsync(ct);
-        }
-        return TypedResults.File(Encoding.UTF8.GetBytes(SiteFiles.UpdatePhp(secret)), "application/x-httpd-php", "guncelle.php");
+        var secret = (await SiteMenuData.LoadAsync(db, ct)).GetValueOrDefault(SiteMenuData.SecretKey);
+        if (!string.IsNullOrEmpty(secret))
+            return secret;
+        secret = SiteMenuData.NewSecret();
+        await SiteMenuData.SetAsync(db, SiteMenuData.SecretKey, secret, ct);
+        await db.SaveChangesAsync(ct);
+        return secret;
     }
+
+    /// <summary>guncelle.php elle düzenlenecekse anahtar buradan kopyalanır.</summary>
+    private static async Task<Ok<SiteMenuKey>> GetKey(AppDbContext db, CancellationToken ct) =>
+        TypedResults.Ok(new SiteMenuKey(await EnsureSecretAsync(db, ct)));
+
+    /// <summary>
+    /// Yeni anahtar: eski guncelle.php artık kabul etmez (anahtar sızdıysa ya da site değiştiyse).
+    /// Yeni guncelle.php indirilip siteye yüklenene kadar gönderim durur.
+    /// </summary>
+    private static async Task<Ok<SiteMenuStatus>> RenewKey(AppDbContext db, CancellationToken ct)
+    {
+        await SiteMenuData.SetAsync(db, SiteMenuData.SecretKey, SiteMenuData.NewSecret(), ct);
+        await SiteMenuData.SetAsync(db, SiteMenuData.LastSyncKey, null, ct);
+        await SiteMenuData.SetAsync(db, SiteMenuData.LastErrorKey, "Anahtar yenilendi: yeni guncelle.php dosyasını indirip siteye yükleyin, sonra \"Şimdi gönder\"e basın.", ct);
+        await db.SaveChangesAsync(ct);
+        return TypedResults.Ok(await StatusAsync(db, ct));
+    }
+
+    private static async Task<FileContentHttpResult> DownloadPhp(AppDbContext db, CancellationToken ct) =>
+        TypedResults.File(Encoding.UTF8.GetBytes(SiteFiles.UpdatePhp(await EnsureSecretAsync(db, ct))), "application/x-httpd-php", "guncelle.php");
 }
