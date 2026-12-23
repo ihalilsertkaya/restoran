@@ -9,7 +9,10 @@ namespace Restoran.Api.Features.Printing;
 public sealed class EscPos(int width)
 {
     private static readonly Encoding Turkish;
-    private readonly List<byte> _bytes = [0x1B, 0x40, 0x1B, 0x74, 13]; // başlat + kod sayfası 13 = PC857
+    // Başlat (ESC @), Çince/Kanji modunu kapat (FS .), kod sayfası 13 = PC857 (ESC t 13).
+    // Xprinter gibi Çin pazarı yazıcılar Çince modda açılır; FS . gönderilmezse Türkçe harfler
+    // iki baytlık Çince karakter olarak basılır.
+    private readonly List<byte> _bytes = [0x1B, 0x40, 0x1C, 0x2E, 0x1B, 0x74, 13];
 
     static EscPos()
     {
