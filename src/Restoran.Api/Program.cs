@@ -95,6 +95,7 @@ api.MapUserEndpoints();
 api.MapMenuEndpoints();
 api.MapTableEndpoints();
 api.MapOrderEndpoints();
+api.MapOrderCorrectionEndpoints();
 api.MapReportEndpoints();
 api.MapSalesEndpoints();
 api.MapAccountEndpoints();

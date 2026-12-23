@@ -17,6 +17,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<AccountEntry> AccountEntries => Set<AccountEntry>();
     public DbSet<Setting> Settings => Set<Setting>();
     public DbSet<ExternalOrder> ExternalOrders => Set<ExternalOrder>();
+    public DbSet<OrderAudit> OrderAudits => Set<OrderAudit>();
     public DbSet<TrendyolProductMap> TrendyolProductMaps => Set<TrendyolProductMap>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
@@ -95,6 +96,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         });
 
         model.Entity<AccountEntry>(e => e.HasIndex(x => x.Date));
+        model.Entity<OrderAudit>(e =>
+        {
+            e.HasIndex(x => x.OrderId);
+            e.HasIndex(x => x.At);
+            e.Property(x => x.Detail).HasMaxLength(300);
+            e.Property(x => x.Reason).HasMaxLength(300);
+        });
 
         model.Entity<Setting>(e => e.HasKey(s => s.Key));
     }

@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import { useOrder, useSales } from '../api/queries'
 import type { OrderChannel, OrderStatus, PaymentMethod, SaleRow, SalesFilter } from '../api/types'
 import { formatMoney, formatTime, METHOD_LABELS, toDateInput } from '../format'
+import { AuditHistory, CorrectionDialog, OrderActions, PaymentActions, type Correction } from './sales/SaleCorrections'
 
 const CHANNEL_LABELS: Record<OrderChannel, string> = { DineIn: 'Masa', Takeaway: 'Paket', Trendyol: 'Trendyol' }
 
@@ -271,6 +272,7 @@ function Stat({ label, value, main }: { label: string; value: string; main?: boo
 function SaleDetail({ id, onClose }: { id: number; onClose: () => void }) {
   const order = useOrder(id)
   const navigate = useNavigate()
+  const [correction, setCorrection] = useState<Correction | null>(null)
   const o = order.data
 
   return (
@@ -316,11 +318,15 @@ function SaleDetail({ id, onClose }: { id: number; onClose: () => void }) {
             <p className="font-medium">Ödemeler</p>
             {o.payments.length === 0 && <p className="text-muted-foreground">Ödeme yok.</p>}
             {o.payments.map((p) => (
-              <Row
-                key={p.id}
-                label={`${new Date(p.paidAt).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })} · ${METHOD_LABELS[p.method]}${p.takenBy ? ` · ${p.takenBy}` : ''}`}
-                value={formatMoney(p.amount)}
-              />
+              <div key={p.id} className="flex items-center gap-1">
+                <div className="min-w-0 flex-1">
+                  <Row
+                    label={`${new Date(p.paidAt).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })} · ${METHOD_LABELS[p.method]}${p.takenBy ? ` · ${p.takenBy}` : ''}`}
+                    value={formatMoney(p.amount)}
+                  />
+                </div>
+                <PaymentActions order={o} payment={p} onPick={setCorrection} />
+              </div>
             ))}
             {o.status === 'Open' && o.remaining > 0 && <Row label="Kalan" value={formatMoney(o.remaining)} strong />}
           </div>
@@ -330,6 +336,12 @@ function SaleDetail({ id, onClose }: { id: number; onClose: () => void }) {
               <ExternalLink /> Adisyonu aç
             </Button>
           )}
+          <OrderActions order={o} onPick={setCorrection} />
+          {o.channel === 'Trendyol' && o.status !== 'Cancelled' && (
+            <p className="text-xs text-muted-foreground">Trendyol siparişlerinin iptali ve iadesi Trendyol üzerinden yapılır.</p>
+          )}
+          <AuditHistory orderId={o.id} />
+          {correction && <CorrectionDialog order={o} correction={correction} onClose={() => setCorrection(null)} />}
         </div>
       )}
     </ResponsiveDialog>

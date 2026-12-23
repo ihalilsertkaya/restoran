@@ -332,6 +332,94 @@ public class Order
         ClosedAt = now;
     }
 
+    /* ------------------------------------------------------------------
+     * Düzeltmeler (kasa/yönetici): yanlış alınan ödeme, yanlış kapatılan adisyon, iade.
+     * Endpoint her birini gerekçesiyle işlem geçmişine (OrderAudit) yazar.
+     * ------------------------------------------------------------------ */
+
+    /// <summary>
+    /// Ödemeyi siler. Adisyon kapanmışsa yeniden açılır (kalan tutar tekrar tahsil edilir).
+    /// "Ürüne göre öde" işaretleri sıfırlanır: ödeme hangi ürünlere ait olduğunu saklamadığı için
+    /// kalan ödemelerin hangi ürünleri karşıladığı bilinemez; tutarlar yine doğru kalır.
+    /// </summary>
+    public Payment RemovePayment(int paymentId)
+    {
+        EnsureEditableAfterClose();
+        var payment = FindPayment(paymentId);
+        _payments.Remove(payment);
+        foreach (var item in _items)
+            item.Unsettle();
+        if (Status == OrderStatus.Paid)
+            Reopen();
+        return payment;
+    }
+
+    /// <summary>Yanlış seçilen ödeme türünü düzeltir (nakit ↔ kart ↔ IBAN). Veresiye için ödemeyi silip yeniden alın.</summary>
+    public Payment ChangePaymentMethod(int paymentId, PaymentMethod method)
+    {
+        EnsureEditableAfterClose();
+        var payment = FindPayment(paymentId);
+        if (method is PaymentMethod.Debt or PaymentMethod.Online || payment.Method is PaymentMethod.Debt or PaymentMethod.Online)
+            throw new DomainException("Veresiye ve online ödemelerin türü değiştirilemez. Ödemeyi silip yeniden alın.");
+        if (payment.Method == method)
+            throw new DomainException("Ödeme zaten bu türde.");
+        payment.ChangeMethod(method);
+        return payment;
+    }
+
+    /// <summary>Kapanmış adisyonu tekrar açar: ürün eklenebilir, ödeme alınabilir. Ödemeler yerinde kalır.</summary>
+    public void Reopen()
+    {
+        if (Status != OrderStatus.Paid)
+            throw new DomainException("Sadece kapanmış (ödenmiş) adisyon yeniden açılabilir.");
+        EnsureNotExternal();
+        Status = OrderStatus.Open;
+        ClosedAt = null;
+    }
+
+    /// <summary>
+    /// Siparişi iptal eder; alınmış ödemeler silinir (iade). Ödenmiş siparişin mutfağa yeniden
+    /// bildirilmesi gerekmez, bu yüzden İPTAL fişi çıkmaz.
+    /// </summary>
+    public IReadOnlyList<Payment> CancelWithRefund(DateTime now)
+    {
+        if (Status == OrderStatus.Cancelled)
+            throw new DomainException("Sipariş zaten iptal edilmiş.");
+        EnsureNotExternal();
+
+        var wasPaid = Status == OrderStatus.Paid;
+        var refunded = _payments.ToList();
+        _payments.Clear();
+        foreach (var item in _items)
+        {
+            item.Unsettle();
+            item.Cancel();
+        }
+        if (wasPaid)
+            MarkSentToKitchen();
+
+        Status = OrderStatus.Cancelled;
+        ClosedAt = now;
+        return refunded;
+    }
+
+    private Payment FindPayment(int paymentId) =>
+        _payments.SingleOrDefault(p => p.Id == paymentId) ?? throw new DomainException("Ödeme bulunamadı.");
+
+    private void EnsureEditableAfterClose()
+    {
+        if (Status == OrderStatus.Cancelled)
+            throw new DomainException("İptal edilmiş siparişte değişiklik yapılamaz.");
+        EnsureNotExternal();
+    }
+
+    /// <summary>Trendyol siparişlerinin ödemesi ve iadesi platform üzerinden yürür.</summary>
+    private void EnsureNotExternal()
+    {
+        if (External is not null)
+            throw new DomainException("Trendyol siparişleri burada düzeltilemez; iptal ve iade Trendyol üzerinden yapılır.");
+    }
+
     /// <summary>
     /// Mutfak fişi basıldıktan sonra çağrılır. Ödenmiş ya da iptal edilmiş siparişte de çalışır:
     /// peşin ödenen paket siparişin de, iptal edilen masanın da mutfağa bildirilmesi gerekir.
@@ -429,6 +517,7 @@ public class OrderItem
 
     internal void ChangeQuantity(int quantity) => Quantity = quantity;
     internal void Settle(int quantity) => SettledQuantity += quantity;
+    internal void Unsettle() => SettledQuantity = 0;
     internal void Cancel() => IsCancelled = true;
     internal void Restore() => IsCancelled = false;
     internal void SetComplimentary(bool value) => IsComplimentary = value;
@@ -460,4 +549,6 @@ public class Payment
 
     /// <summary>Ödemeyi alan kullanıcının adı.</summary>
     public string? TakenBy { get; private set; }
+
+    internal void ChangeMethod(PaymentMethod method) => Method = method;
 }

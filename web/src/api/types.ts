@@ -104,6 +104,18 @@ export interface Order {
   payments: Payment[]
 }
 
+export type AuditAction = 'PaymentRemoved' | 'PaymentMethodChanged' | 'Reopened' | 'CancelledWithRefund'
+
+/** Kapanmış satışta yapılan düzeltmenin kaydı. */
+export interface OrderAudit {
+  id: number
+  action: AuditAction
+  detail: string
+  reason: string
+  at: string
+  user: string | null
+}
+
 export interface SaleRow {
   id: number
   channel: OrderChannel
