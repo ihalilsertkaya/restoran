@@ -457,3 +457,51 @@ export interface Reason {
   id: number
   name: string
 }
+
+export interface DayTotal {
+  date: string
+  total: number
+  orderCount: number
+}
+
+export interface ChannelTotal {
+  channel: OrderChannel
+  orderCount: number
+  total: number
+}
+
+export interface HourTotal {
+  hour: number
+  orderCount: number
+  total: number
+}
+
+/** Bir dönemin toplamları (haftalık, aylık, seçili aralık). */
+export interface PeriodReport {
+  from: string
+  to: string
+  paidOrderCount: number
+  cancelledOrderCount: number
+  cashTotal: number
+  cardTotal: number
+  ibanTotal: number
+  debtTotal: number
+  onlineTotal: number
+  total: number
+  customerCollections: number
+  supplierPayments: number
+  cashInDrawer: number
+  discountTotal: number
+  complimentaryTotal: number
+  topProducts: ProductSales[]
+  days: DayTotal[]
+  byChannel: ChannelTotal[]
+  byHour: HourTotal[]
+}
+
+export interface PeriodReportResponse {
+  report: PeriodReport
+  previousFrom: string
+  previousTo: string
+  previousTotal: number
+}

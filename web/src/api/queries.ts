@@ -8,6 +8,7 @@ import type {
   Category,
   Claim,
   DailyReport,
+  PeriodReportResponse,
   DiscountKind,
   MailSettings,
   SalesFilter,
@@ -40,6 +41,7 @@ export const keys = {
   order: (id: number) => ['orders', id] as const,
   openOrders: ['orders', 'open'] as const,
   report: (date: string) => ['report', date] as const,
+  periodReport: (from: string, to: string) => ['report', 'period', from, to] as const,
   sales: (filter: SalesFilter) => ['sales', filter] as const,
   me: ['me'] as const,
   accounts: (kind: AccountKind) => ['accounts', kind] as const,
@@ -68,6 +70,14 @@ export const useOpenOrders = () =>
 
 export const useOrder = (id: number) =>
   useQuery({ queryKey: keys.order(id), queryFn: () => api.get<Order>(`/orders/${id}`), refetchInterval: LIVE_REFRESH_MS })
+
+export const usePeriodReport = (from: string, to: string) =>
+  useQuery({
+    queryKey: keys.periodReport(from, to),
+    queryFn: () => api.get<PeriodReportResponse>(`/reports/period?from=${from}&to=${to}`),
+    placeholderData: keepPreviousData,
+    enabled: !!from && !!to && from <= to,
+  })
 
 export const useDailyReport = (date: string) =>
   useQuery({ queryKey: keys.report(date), queryFn: () => api.get<DailyReport>(`/reports/daily?date=${date}`) })

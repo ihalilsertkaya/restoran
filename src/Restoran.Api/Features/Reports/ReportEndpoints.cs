@@ -30,11 +30,32 @@ public record DailyReport(
     decimal ComplimentaryTotal,
     IReadOnlyList<ProductSales> TopProducts);
 
+/// <summary>Dönem raporu ve bir önceki eşit uzunluktaki dönemin toplamı (karşılaştırma için).</summary>
+public record PeriodReportResponse(PeriodReport Report, DateOnly PreviousFrom, DateOnly PreviousTo, decimal PreviousTotal);
+
 public static class ReportEndpoints
 {
     public static void MapReportEndpoints(this IEndpointRouteBuilder api)
     {
         api.MapGet("/reports/daily", GetDailyReport).WithTags("Raporlar").RequireAuthorization(Policies.Cashier);
+        api.MapGet("/reports/period", GetPeriodReport).WithTags("Raporlar").RequireAuthorization(Policies.Cashier);
+    }
+
+    /// <summary>En fazla bir yıllık dönem; bir önceki aynı uzunluktaki dönemle karşılaştırılır.</summary>
+    private static async Task<Results<Ok<PeriodReportResponse>, ValidationProblem>> GetPeriodReport(
+        DateOnly from, DateOnly to, AppDbContext db, CancellationToken ct)
+    {
+        if (to < from)
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["to"] = ["Bitiş tarihi başlangıçtan önce olamaz."] });
+        var length = to.DayNumber - from.DayNumber + 1;
+        if (length > 366)
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["to"] = ["En fazla bir yıllık rapor alınabilir."] });
+
+        var report = await ReportBuilder.BuildAsync(db, from, to, ct, topProducts: 30);
+        var previousTo = from.AddDays(-1);
+        var previousFrom = previousTo.AddDays(-(length - 1));
+        var previousTotal = await ReportBuilder.TotalAsync(db, previousFrom, previousTo, ct);
+        return TypedResults.Ok(new PeriodReportResponse(report, previousFrom, previousTo, previousTotal));
     }
 
     /// <summary>Gün sonu raporu. Tarih verilmezse bugün.</summary>

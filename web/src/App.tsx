@@ -12,7 +12,7 @@ import AccountPage from './pages/finance/AccountPage'
 import FinancePage from './pages/finance/FinancePage'
 import ManagePage from './pages/manage/ManagePage'
 import OrderPage from './pages/order/OrderPage'
-import ReportPage from './pages/ReportPage'
+import ReportsPage from './pages/ReportsPage'
 import SalesPage from './pages/SalesPage'
 import SettingsPage from './pages/SettingsPage'
 import TablesPage from './pages/TablesPage'
@@ -25,7 +25,7 @@ const NAV: { to: string; label: string; short: string; icon: LucideIcon; access:
   { to: '/trendyol', label: 'Trendyol', short: 'Trendyol', icon: ShoppingBag, access: 'cashier' },
   { to: '/finance', label: 'Finans', short: 'Finans', icon: Wallet, access: 'cashier' },
   { to: '/sales', label: 'Satışlar', short: 'Satışlar', icon: ReceiptText, access: 'cashier' },
-  { to: '/report', label: 'Gün Sonu', short: 'Gün Sonu', icon: ChartColumn, access: 'cashier' },
+  { to: '/report', label: 'Raporlar', short: 'Raporlar', icon: ChartColumn, access: 'cashier' },
   { to: '/menu', label: 'Menü ve Masalar', short: 'Menü', icon: UtensilsCrossed, access: 'admin' },
   { to: '/settings', label: 'Ayarlar', short: 'Ayarlar', icon: Settings, access: 'admin' },
 ]
@@ -143,7 +143,7 @@ function Shell() {
           <Route path="/finance" element={guard('cashier', <FinancePage />)} />
           <Route path="/finance/:id" element={guard('cashier', <AccountPage />)} />
           <Route path="/sales" element={guard('cashier', <SalesPage />)} />
-          <Route path="/report" element={guard('cashier', <ReportPage />)} />
+          <Route path="/report" element={guard('cashier', <ReportsPage />)} />
           <Route path="/menu" element={guard('admin', <ManagePage />)} />
           <Route path="/settings" element={guard('admin', <SettingsPage />)} />
           <Route path="*" element={<p className="text-muted-foreground">Sayfa bulunamadı.</p>} />
